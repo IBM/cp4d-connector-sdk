@@ -31,16 +31,14 @@ datasource_types_uri=https://api.dataplatform.cloud.ibm.com:443/v2/datasource_ty
 # DSL configuration
 # ============================================
 # Path to the connector DSL (.json) file that is sent as "dsl_configuration".
-# Relative paths are resolved against the directory of this script.
+# Relative paths are resolved against the repository root.
+# Example: sdk-gen/subprojects/connectors_forge_rest/src/main/resources/my-connector.json
 dsl_file=<path/to/connector-dsl.json>
 
 # ============================================
-# TLS settings (OPTIONAL)
+# TLS (OPTIONAL)
 # ============================================
 # TLS certificate validation is always enabled.
-# For on-premises CP4D using a private/self-signed CA, point to the CA certificate
-# (PEM) so that it is trusted for the requests made by the script.
+# For on-premises CP4D with a private/self-signed CA, set the path to the CA
+# certificate (PEM format) so that it is trusted by the script.
 #ca_certificate_path=/path/to/ca-certificate.pem
-
-# Request timeout in seconds (OPTIONAL - default: 120)
-#request_timeout=120

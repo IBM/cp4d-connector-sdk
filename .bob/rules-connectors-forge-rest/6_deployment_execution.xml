@@ -2020,7 +2020,12 @@ Required configuration:
           <step>List all .json files in sdk-gen/subprojects/connectors_forge_rest/src/main/resources/</step>
           <step>For each file, read the "$connector_name" field to identify the connector name</step>
           <step>Present the list as: filename → connector name</step>
-          <step>Ask which files to deploy (the script deploys ONE DSL per run; run it once per selected file)</step>
+          <step>
+            Check that "$connector_name" starts with the "custom-" prefix. Cloud Pak for Data rejects GenericRest
+            connectors without it (HTTP 400, "must start with the 'custom-' prefix"). If it is missing, tell the
+            user and offer to rename it in the DSL file (e.g. spacex-api → custom-spacex-api) before deploying.
+          </step>
+          <step>Ask which files to deploy (the script deploys ONE DSL per run, taken from the dsl_file property; for several files, update dsl_file and run the script once per file)</step>
         </steps>
       </sub_step_1_select_dsl_files>
 
@@ -2057,13 +2062,11 @@ Required configuration:
               * On-premises: https://&lt;your-cpd-host&gt;/v2/datasource_types
 
             DSL:
-            - dsl_file: path to the DSL .json (relative paths resolve against connectors-forge/scripts/),
-              e.g. ../../sdk-gen/subprojects/connectors_forge_rest/src/main/resources/{connector-name}.json
-              (can be overridden per run with --dsl-file / -DslFile)
+            - dsl_file: path to the DSL .json; relative paths are resolved against the repository root,
+              e.g. sdk-gen/subprojects/connectors_forge_rest/src/main/resources/{connector-name}.json
 
             OPTIONAL:
             - ca_certificate_path: CA certificate (PEM) for on-premises clusters with a private CA
-            - request_timeout: seconds (default 120)
 
             TLS certificate validation is always enabled; there is no option to disable it.
           </step>
@@ -2088,14 +2091,15 @@ Required configuration:
       <sub_step_4a_automatic_execution>
         <title>Automatic Execution</title>
         <when>User chooses automatic execution</when>
-        <command_unix>connectors-forge/scripts/deploy-generic-rest.sh --dsl-file {dsl-file}</command_unix>
-        <command_windows>connectors-forge\scripts\deploy-generic-rest.ps1 -DslFile {dsl-file}</command_windows>
+        <command_unix>connectors-forge/scripts/deploy-generic-rest.sh</command_unix>
+        <command_windows>connectors-forge\scripts\deploy-generic-rest.ps1</command_windows>
         <description>
           The script validates the properties, obtains a bearer token (API key for IBM Cloud,
           username/password for on-premises), then POSTs the DSL to datasource_types_uri.
           HTTP 200/201 means the connector is deployed AND registered.
-          If several DSL files were selected, run the script once per file, sequentially,
-          and report the result of each one.
+          The DSL file comes from the dsl_file property. If several DSL files were selected, ask the
+          user to set dsl_file to each file in turn and run the script once per file, sequentially,
+          reporting the result of each one.
         </description>
         <note>
           Unix/Linux/macOS requires execute permission (chmod +x). Windows requires PowerShell 5.1 or later.
@@ -2105,7 +2109,7 @@ Required configuration:
             <action>Report the error and response body printed by the script</action>
             <action>HTTP 401/403 or token failure: verify credentials, auth_uri and permissions in the properties file</action>
             <action>Connection or TLS error: verify datasource_types_uri / auth_uri, network access, and set ca_certificate_path for private CAs (do NOT disable certificate validation)</action>
-            <action>HTTP 400: validate the DSL JSON and the $connector_name / $tables structure</action>
+            <action>HTTP 400: read the "message" in the printed response. Typical cause: $connector_name does not start with "custom-"; otherwise validate the DSL JSON and the $tables structure</action>
             <action>Offer to retry or to provide manual instructions</action>
           </if_script_fails>
         </error_handling>
@@ -2119,12 +2123,13 @@ Required configuration:
 
           Unix/Linux/macOS:
              chmod +x connectors-forge/scripts/deploy-generic-rest.sh
-             connectors-forge/scripts/deploy-generic-rest.sh --dsl-file {dsl-file}
+             connectors-forge/scripts/deploy-generic-rest.sh
 
           Windows (PowerShell 5.1+):
-             .\connectors-forge\scripts\deploy-generic-rest.ps1 -DslFile {dsl-file}
+             .\connectors-forge\scripts\deploy-generic-rest.ps1
 
-          Repeat for each DSL file. Let me know the result or any errors.
+          The DSL deployed is the one set in dsl_file. To deploy another DSL, change dsl_file and run
+          the script again. Let me know the result or any errors.
         </instructions>
         <wait_for_confirmation>
           <description>Wait for the user to confirm success or report errors.</description>
