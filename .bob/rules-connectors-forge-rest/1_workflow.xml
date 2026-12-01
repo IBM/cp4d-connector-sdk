@@ -58,7 +58,8 @@
       <name>Deployment Execution</name>
       <file>6_deployment_execution.xml</file>
       <description>
-        Select and execute deployment option: Local Docker, Serverless, Self-Hosted, or OpenShift.
+        Select and execute deployment option: Local Docker, Serverless, Self-Hosted, or OpenShift,
+        or (codeless only, RECOMMENDED) GenericRest, which deploys and registers in a single step.
         Build and deploy the connector(s) to the chosen environment.
       </description>
       <required>true</required>
@@ -73,6 +74,7 @@
       </description>
       <optional>true</optional>
       <note>User can choose to skip registration and do it later</note>
+      <note>Skipped when GenericRest was used in Phase 5 (it already registered the connector)</note>
     </phase>
     
     <phase number="7">
