@@ -392,7 +392,7 @@
         <structure>
           <![CDATA[
 {
-  "$connector_name": "...",
+  "$connector_name": "custom-...",
   "$connector_label": "...",
   "$connector_description": "...",
   "$origin": { "name": "connector_forge", "version": "1.0.0" },
@@ -409,8 +409,9 @@
       <root_fields>
         <field name="$connector_name" required="true">
           <description>Internal name for the connector</description>
-          <format>kebab-case format (lowercase with hyphens)</format>
-          <example>spacex-api-connector</example>
+          <format>MUST start with the "custom-" prefix, followed by kebab-case (lowercase with hyphens)</format>
+          <example>custom-spacex-api-connector</example>
+          <note>Cloud Pak for Data rejects names without the "custom-" prefix (HTTP 400)</note>
         </field>
         
         <field name="$connector_label" required="true">
