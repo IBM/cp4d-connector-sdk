@@ -215,7 +215,7 @@ public class TestRestApiMappingLoader
      * Test that origin name and version are parsed from $origin.
      */
     @Test
-    public void testOriginParsedFromMetadata() throws Exception
+    public void testOriginParsedFromOriginSection() throws Exception
     {
         final String json = "{\n"
                 + "  \"$connector_name\": \"my-forge-connector\",\n"
@@ -229,10 +229,10 @@ public class TestRestApiMappingLoader
     }
 
     /**
-     * Test that origin is empty when $metadata has no connector_source.
+     * Test that origin is empty when the DSL has no $origin section.
      */
     @Test
-    public void testOriginEmptyWhenNoMetadata() throws Exception
+    public void testOriginEmptyWhenNoOriginSection() throws Exception
     {
         final RestApiMapping mapping = RestApiMappingLoader.parse(MINIMAL_REST_JSON);
         assertTrue(mapping.getOrigin().isEmpty());

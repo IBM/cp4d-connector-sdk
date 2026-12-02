@@ -48,7 +48,7 @@ customModes:
 
       PHASE 7 - VALIDATION TESTING (OPTIONAL):
       - Ask if user wants to validate registration with discovery tests
-      - Suggest test-discovery.properties content based on connector metadata
+      - Suggest test-discovery.properties content based on the connector DSL ($connector_name, $tables)
       - Run OS-specific test scripts (test-discovery.sh/.ps1)
       - Interpret results and provide troubleshooting guidance
 
