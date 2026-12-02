@@ -19,10 +19,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.function.Predicate;
 
 import org.apache.arrow.flight.Ticket;
 import org.slf4j.Logger;
@@ -55,6 +57,7 @@ import com.microsoft.graph.models.Permission;
 import com.microsoft.graph.models.PermissionCollectionResponse;
 import com.microsoft.graph.models.SharePointIdentitySet;
 import com.microsoft.graph.serviceclient.GraphServiceClient;
+import com.microsoft.kiota.ApiException;
 
 /**
  * A connector for connecting to OneDrive via Microsoft Graph using
@@ -358,6 +361,41 @@ public class OneDriveConnector extends FileConnector
     }
 
     /**
+     * Deletes the files and (recursively) folders directly under {@code folderPath}
+     * whose names satisfy {@code nameFilter}. Used to clean up test data without
+     * touching other content of a shared folder. Does nothing if the folder does
+     * not exist.
+     *
+     * @param folderPath
+     *            OneDrive path of the parent folder
+     * @param nameFilter
+     *            selects the child names to delete
+     * @return the number of items deleted
+     * @throws Exception
+     */
+    int deleteChildren(String folderPath, Predicate<String> nameFilter) throws Exception
+    {
+        final List<DriveItem> children;
+        try {
+            children = listChildren(folderPath);
+        }
+        catch (ApiException e) {
+            if (e.getResponseStatusCode() == 404) {
+                return 0;
+            }
+            throw e;
+        }
+        int deleted = 0;
+        for (final DriveItem item : children) {
+            if (nameFilter.test(item.getName())) {
+                graphClient.drives().byDriveId(driveId).items().byDriveItemId(item.getId()).delete();
+                deleted++;
+            }
+        }
+        return deleted;
+    }
+
+    /**
      * {@inheritDoc}
      *
      * <p>Returns folders and files at the path specified in {@code criteria.getPath()}.
@@ -368,6 +406,15 @@ public class OneDriveConnector extends FileConnector
         final String path = criteria.getPath();
         final int offset = criteria.getOffset() == null || criteria.getOffset() < 0 ? 0 : criteria.getOffset();
         final int limit = criteria.getLimit() == null || criteria.getLimit() < 0 ? Integer.MAX_VALUE : criteria.getLimit();
+
+        // The path may identify a single file: describe it, including its detected
+        // format and schema, so the framework can complete the asset descriptor.
+        if (path != null && !path.isEmpty() && !"/".equals(path)) {
+            final DriveItem target = resolveFile(path);
+            if (target.getFolder() == null) {
+                return Collections.singletonList(describeFile(path, target));
+            }
+        }
 
         final List<DriveItem> children = listChildren(path);
         final List<CustomFlightAssetDescriptor> descriptors = new ArrayList<>();
@@ -410,6 +457,28 @@ public class OneDriveConnector extends FileConnector
             added++;
         }
         return descriptors;
+    }
+
+    /**
+     * Builds a fully described file descriptor (size, MIME type, file format,
+     * delimited-file properties and fields) for a single file path.
+     */
+    private CustomFlightAssetDescriptor describeFile(String path, DriveItem item) throws Exception
+    {
+        final String assetPath = path.startsWith("/") ? path : "/" + path;
+        final DiscoveredAssetDetails details = new DiscoveredAssetDetails();
+        details.put("file_size", item.getSize() != null ? item.getSize() : 0L);
+        final DiscoveredAssetInteractionProperties interactionProperties = new DiscoveredAssetInteractionProperties();
+        interactionProperties.put("file_name", assetPath);
+        final CustomFlightAssetDescriptor asset = new CustomFlightAssetDescriptor()
+                .id(item.getId())
+                .name(item.getName())
+                .path(assetPath)
+                .assetType(fileAssetType())
+                .details(details)
+                .interactionProperties(interactionProperties);
+        addFileDetails(asset, assetPath);
+        return asset;
     }
 
     private DiscoveredAssetType folderAssetType()

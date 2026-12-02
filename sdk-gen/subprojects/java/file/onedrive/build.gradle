@@ -29,8 +29,8 @@ dependencies {
     exclude group: 'com.google.j2objc'
     exclude group: 'org.checkerframework'
   }
-  implementation group: 'com.microsoft.graph', name: 'microsoft-graph', version: '6.65.0'
-  implementation group: 'com.azure', name: 'azure-identity', version: '1.15.4'
+  implementation group: 'com.microsoft.graph', name: 'microsoft-graph', version: '6.74.0'
+  implementation group: 'com.azure', name: 'azure-identity', version: '1.19.0'
 
   testImplementation project(':wdp-connect-sdk-gen-java-test')
 
@@ -49,18 +49,19 @@ test {
   systemProperties.remove("java.endorsed.dirs")
   systemProperties['buildDir'] = project.buildDir.absolutePath
   systemProperties['spark.driver.bindAddress'] = '127.0.0.1'
+  systemProperties['spark.driver.host'] = '127.0.0.1'
   testLogging {
     events "PASSED", "SKIPPED", "FAILED"
   }
 }
 
 task verifyTestWorkDir {
-  description = 'Provisions the OneDrive test work folder (remote folder lifecycle managed in @BeforeClass).'
+  description = 'Placeholder required by the file test framework. The OneDrive work folder is created on demand and test files are removed by TestOneDriveFlightProducer (@Before / @AfterClass).'
   group = 'verification'
 }
 
 task cleanTestWorkDir {
-  description = 'Cleans the OneDrive test work folder (remote folder lifecycle managed in @AfterClass).'
+  description = 'Placeholder required by the file test framework. Cleanup of the OneDrive work folder is done by TestOneDriveFlightProducer (@AfterClass).'
   group = 'verification'
 }
 

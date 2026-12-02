@@ -11,7 +11,9 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeNotNull;
 import static org.slf4j.LoggerFactory.getLogger;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -89,12 +91,40 @@ public class TestOneDriveFlightProducer extends FileTestSuite
     private static final String OD_PASSWORD = TestConfig.get("file.onedrive.password");
     private static final String OD_CLIENT_SECRET = TestConfig.get("file.onedrive.client_secret");
 
-    /** Skip every test when OneDrive credentials are absent from tests.properties. */
+    /** Content of the seed CSV that the inherited read tests use as the "known readable file". */
+    private static final String SEED_CSV = "year,make,model\n2012,Tesla,S\n2015,Chevy,Volt";
+
+    private static boolean seeded;
+
+    /**
+     * Skip every test when OneDrive credentials are absent from tests.properties,
+     * and make sure the known read file exists in the work folder.
+     */
     @Before
-    public void setUp()
+    public void setUp() throws Exception
     {
         assumeNotNull("OneDrive credentials not configured — set file.onedrive.client_id in tests.properties",
                 OD_CLIENT_ID);
+        seedKnownFile();
+    }
+
+    /**
+     * Uploads {@code suite_known_read.csv} to the OneDrive work folder once per
+     * run, directly through the Graph API. Existing files are replaced, and
+     * missing parent folders are created by OneDrive.
+     */
+    private void seedKnownFile() throws Exception
+    {
+        final String knownFilePath = getKnownFilePath();
+        if (seeded || knownFilePath == null) {
+            return;
+        }
+        try (OneDriveConnector connector = new OneDriveConnector(createConnectionProperties())) {
+            connector.connect();
+            connector.uploadFile(knownFilePath, new ByteArrayInputStream(SEED_CSV.getBytes(StandardCharsets.UTF_8)));
+        }
+        seeded = true;
+        LOGGER.info("Seeded OneDrive file {}", knownFilePath);
     }
 
     @BeforeClass
@@ -120,9 +150,52 @@ public class TestOneDriveFlightProducer extends FileTestSuite
         client = testFlight.getClient();
     }
 
+    /**
+     * Names of the files and folders that the scenarios and inherited tests create
+     * in the work folder. Only these are removed, because the work folder itself
+     * may hold other content.
+     */
+    private static boolean isTestArtifact(String name)
+    {
+        return name.startsWith("suite_") || name.startsWith("meta_") || name.startsWith("readwrite")
+                || name.endsWith("_test.csv") || "test_binary.bin".equals(name) || "test_folder".equals(name);
+    }
+
+    /** Deletes the test artifacts from the OneDrive work folder. Failures are only logged. */
+    private static void cleanUpWorkDir()
+    {
+        final String configured = TestConfig.get("file.onedrive.test_work_dir");
+        if (OD_CLIENT_ID == null || configured == null || configured.isBlank()) {
+            return;
+        }
+        final ConnectionProperties props = new ConnectionProperties();
+        if (OD_TENANT_ID != null) {
+            props.put("tenant_id", OD_TENANT_ID);
+        }
+        props.put("client_id", OD_CLIENT_ID);
+        if (OD_USERNAME != null) {
+            props.put("username", OD_USERNAME);
+        }
+        if (OD_PASSWORD != null) {
+            props.put("password", OD_PASSWORD);
+        }
+        if (OD_CLIENT_SECRET != null) {
+            props.put("client_secret", OD_CLIENT_SECRET);
+        }
+        try (OneDriveConnector connector = new OneDriveConnector(props)) {
+            connector.connect();
+            final int deleted = connector.deleteChildren(configured.trim(), TestOneDriveFlightProducer::isTestArtifact);
+            LOGGER.info("Removed {} test artifact(s) from OneDrive folder {}", deleted, configured.trim());
+        }
+        catch (Exception e) {
+            LOGGER.error("Failed to clean OneDrive work folder {}: {}", configured, e.getMessage(), e);
+        }
+    }
+
     @AfterClass
     public static void tearDownOnce()
     {
+        cleanUpWorkDir();
         try {
             testFlight.close();
         }
@@ -285,8 +358,13 @@ public class TestOneDriveFlightProducer extends FileTestSuite
                 "discover_folder.scenario",
                 "negative_missing_file.scenario",
                 "metadata_csv.scenario",
-                "read_csv.scenario",
                 "read_binary.scenario",
+                "metadata_orc.scenario",
+                "metadata_parquet.scenario",
+                "metadata_avro.scenario",
+                "readwrite_orc.scenario",
+                "readwrite_parquet.scenario",
+                "readwrite_avro.scenario",
                 "readwrite_csv.scenario");
     }
 
