@@ -2672,7 +2672,7 @@ Required configuration:
           IMPORTANT: How to extract values from the connector configuration file:
           
           - DATASOURCE_TYPES: Use the exact value from $connector_name field in the config file
-            Example: If $connector_name is "github-api-connector", then DATASOURCE_TYPES=github-api-connector
+            Example: If $connector_name is "custom-github-api-connector", then DATASOURCE_TYPES=custom-github-api-connector
           
           - DISCOVERY_PATHS: Select ANY ONE key from $tables object and prefix it with forward slash
             Example: If $tables has "REPOSITORIES", "ISSUES", "PULL_REQUESTS" - choose just ONE: /REPOSITORIES
