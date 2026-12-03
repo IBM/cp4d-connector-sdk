@@ -19,10 +19,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.function.Predicate;
 
 import org.apache.arrow.flight.Ticket;
 import org.slf4j.Logger;
@@ -227,7 +229,7 @@ public class SharePointConnector extends FileConnector
             }
         }
         catch (Exception e) {
-            LOGGER.debug("Could not resolve site by ID '{}', trying URL extraction or search: {}", site, e.getMessage());
+            LOGGER.warn("Could not resolve site by ID '{}', trying URL extraction or search: {}", site, e.getMessage());
         }
 
         // Extract hostname:serverRelativePath from a full URL.
@@ -240,7 +242,7 @@ public class SharePointConnector extends FileConnector
                 return client.sites().bySiteId(composed).get().getId();
             }
             catch (Exception ex) {
-                LOGGER.debug("Could not resolve site by composed URL for '{}': {}", site, ex.getMessage());
+                LOGGER.warn("Could not resolve site by composed URL for '{}': {}", site, ex.getMessage());
             }
         }
 
@@ -264,7 +266,7 @@ public class SharePointConnector extends FileConnector
                 }
             }
             catch (Exception ex) {
-                LOGGER.debug("Could not resolve bare site '{}' via composed base URL '{}': {}", site, libraryOrBaseUrl, ex.getMessage());
+                LOGGER.warn("Could not resolve bare site '{}' via composed base URL '{}': {}", site, libraryOrBaseUrl, ex.getMessage());
             }
         }
 
@@ -284,7 +286,7 @@ public class SharePointConnector extends FileConnector
             }
         }
         catch (Exception ex) {
-            LOGGER.debug("Site search failed for '{}': {}", site, ex.getMessage());
+            LOGGER.warn("Site search failed for '{}': {}", site, ex.getMessage());
         }
 
         throw new IllegalArgumentException(SharePointMsgs.SITE_NOT_FOUND.format(site));
@@ -472,7 +474,25 @@ public class SharePointConnector extends FileConnector
         final int offset = criteria.getOffset() == null || criteria.getOffset() < 0 ? 0 : criteria.getOffset();
         final int limit = criteria.getLimit() == null || criteria.getLimit() < 0 ? Integer.MAX_VALUE : criteria.getLimit();
 
-        final List<DriveItem> children = listChildren(path);
+        final List<DriveItem> children;
+        try {
+            children = listChildren(path);
+        }
+        catch (Exception listError) {
+            // The path may identify a single file: describe it, including its detected
+            // format and schema, so the framework can complete the asset descriptor.
+            final DriveItem item;
+            try {
+                item = resolveFile(path);
+            }
+            catch (Exception resolveError) {
+                throw listError;
+            }
+            if (item.getFile() != null) {
+                return Collections.singletonList(describeFile(path, item));
+            }
+            throw listError;
+        }
         final List<CustomFlightAssetDescriptor> descriptors = new ArrayList<>();
         int totalSeen = 0;
         int added = 0;
@@ -515,6 +535,30 @@ public class SharePointConnector extends FileConnector
         return descriptors;
     }
 
+    /**
+     * Builds a fully described file descriptor (size, MIME type, file format,
+     * delimited-file properties and fields) for a single file path.
+     */
+    private CustomFlightAssetDescriptor describeFile(String path, DriveItem item) throws Exception
+    {
+        final String assetPath = path.startsWith("/") ? path : "/" + path;
+        final DiscoveredAssetDetails details = new DiscoveredAssetDetails();
+        if (item.getSize() != null) {
+            details.put("file_size", item.getSize());
+        }
+        final DiscoveredAssetInteractionProperties interactionProperties = new DiscoveredAssetInteractionProperties();
+        interactionProperties.put("file_name", assetPath);
+        final CustomFlightAssetDescriptor asset = new CustomFlightAssetDescriptor()
+                .id(item.getId())
+                .name(item.getName())
+                .path(assetPath)
+                .assetType(fileAssetType())
+                .details(details)
+                .interactionProperties(interactionProperties);
+        addFileDetails(asset, assetPath);
+        return asset;
+    }
+
     private DiscoveredAssetType folderAssetType()
     {
         return new DiscoveredAssetType().type("folder").dataset(false).datasetContainer(true);
@@ -551,6 +595,37 @@ public class SharePointConnector extends FileConnector
         graphClient.drives().byDriveId(driveId)
                 .items().byDriveItemId(itemRef).content().put(content);
         LOGGER.info("Uploaded file '{}'", filePath);
+    }
+
+    /**
+     * Deletes the files and (recursively) folders directly under {@code folderPath}
+     * whose names satisfy {@code nameFilter}. Used to clean up test data without
+     * touching other content of a shared folder. Does nothing if the folder does
+     * not exist.
+     *
+     * @param folderPath
+     *            slash-delimited path of the parent folder
+     * @param nameFilter
+     *            selects the child names to delete
+     * @return the number of items deleted
+     */
+    int deleteChildren(String folderPath, Predicate<String> nameFilter) throws Exception
+    {
+        final List<DriveItem> children;
+        try {
+            children = listChildren(folderPath);
+        }
+        catch (Exception folderNotFound) {
+            return 0;
+        }
+        int deleted = 0;
+        for (final DriveItem item : children) {
+            if (item.getName() != null && nameFilter.test(item.getName())) {
+                graphClient.drives().byDriveId(driveId).items().byDriveItemId(item.getId()).delete();
+                deleted++;
+            }
+        }
+        return deleted;
     }
 
     /**

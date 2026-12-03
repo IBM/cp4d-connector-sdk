@@ -11,7 +11,9 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeNotNull;
 import static org.slf4j.LoggerFactory.getLogger;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -25,6 +27,7 @@ import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.memory.RootAllocator;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.arrow.vector.types.pojo.Schema;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -91,12 +94,39 @@ public class TestSharePointFlightProducer extends FileTestSuite
     private static final String SP_SITE = TestConfig.get("file.sharepoint.site");
     private static final String SP_URL = TestConfig.get("file.sharepoint.url");
 
-    /** Skip every test when SharePoint credentials are absent from tests.properties. */
+    /** Content of the seed CSV that the inherited read tests use as the "known readable file". */
+    private static final String SEED_CSV = "year,make,model\n2012,Tesla,S\n2015,Chevy,Volt";
+
+    private static boolean seeded;
+
+    /**
+     * Skip every test when SharePoint credentials are absent from tests.properties, and
+     * make sure the known read file exists in the work folder.
+     */
     @Before
-    public void setUp()
+    public void setUp() throws Exception
     {
         assumeNotNull("SharePoint credentials not configured — set file.sharepoint.client_id in tests.properties",
                 SP_CLIENT_ID);
+        seedKnownFile();
+    }
+
+    /**
+     * Uploads {@code suite_known_read.csv} to the SharePoint work folder once per run,
+     * directly through the connector. An existing file is overwritten.
+     */
+    private void seedKnownFile() throws Exception
+    {
+        final String knownFilePath = getKnownFilePath();
+        if (seeded || knownFilePath == null) {
+            return;
+        }
+        try (SharePointConnector connector = new SharePointConnector(createConnectionProperties())) {
+            connector.connect();
+            connector.uploadFile(knownFilePath, new ByteArrayInputStream(SEED_CSV.getBytes(StandardCharsets.UTF_8)));
+        }
+        seeded = true;
+        LOGGER.info("Seeded SharePoint file {}", knownFilePath);
     }
 
     @BeforeClass
@@ -122,9 +152,46 @@ public class TestSharePointFlightProducer extends FileTestSuite
         client = testFlight.getClient();
     }
 
+    /**
+     * Names of the files and folders that the scenarios and inherited tests create
+     * in the work folder. Only these are removed, because the work folder itself
+     * may hold other content.
+     */
+    private static boolean isTestArtifact(String name)
+    {
+        return name.startsWith("suite_") || name.endsWith("_test.csv") || "test_binary.bin".equals(name) || "test_folder".equals(name);
+    }
+
+    /** Deletes the test artifacts from the SharePoint work folder. Failures are only logged. */
+    private static void cleanUpWorkDir()
+    {
+        final String configured = TestConfig.get("file.sharepoint.test_work_dir");
+        if (SP_CLIENT_ID == null || StringUtils.isBlank(configured)) {
+            return;
+        }
+        final ConnectionProperties props = new ConnectionProperties();
+        props.put("tenant_id", SP_TENANT_ID);
+        props.put("client_id", SP_CLIENT_ID);
+        props.put("client_secret", SP_CLIENT_SECRET);
+        props.put("refresh_token", SP_REFRESH_TOKEN);
+        props.put("site", SP_SITE);
+        if (SP_URL != null) {
+            props.put("url", SP_URL);
+        }
+        try (SharePointConnector connector = new SharePointConnector(props)) {
+            connector.connect();
+            final int deleted = connector.deleteChildren(configured.trim(), TestSharePointFlightProducer::isTestArtifact);
+            LOGGER.info("Removed {} test artifact(s) from SharePoint folder {}", deleted, configured.trim());
+        }
+        catch (Exception e) {
+            LOGGER.error("Failed to clean SharePoint work folder {}: {}", configured, e.getMessage(), e);
+        }
+    }
+
     @AfterClass
     public static void tearDownOnce()
     {
+        cleanUpWorkDir();
         try {
             testFlight.close();
         }
