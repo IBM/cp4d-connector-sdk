@@ -29,7 +29,10 @@ dependencies {
     exclude group: 'com.google.j2objc'
     exclude group: 'org.checkerframework'
   }
-  implementation group: 'com.microsoft.graph', name: 'microsoft-graph', version: '6.74.0'
+  implementation(group: 'com.microsoft.graph', name: 'microsoft-graph', version: '6.74.0') {
+    // stax-api 1.0-2 is GPL/CDDL licensed; javax.xml.stream is provided by the JDK
+    exclude group: 'javax.xml.stream', module: 'stax-api'
+  }
   implementation group: 'com.azure', name: 'azure-identity', version: '1.19.0'
 
   testImplementation project(':wdp-connect-sdk-gen-java-test')
