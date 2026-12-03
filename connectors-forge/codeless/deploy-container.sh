@@ -241,7 +241,7 @@ validate_inputs() {
     fi
     log "SSH connection and $CONTAINER_RUNTIME verified"
 
-    # Check if all config files exist and validate metadata
+    # Check if all config files exist and validate $origin
     local file_count=0
     for file in "${CONFIG_FILES[@]}"; do
         if [ ! -f "$file" ]; then
@@ -253,15 +253,9 @@ validate_inputs() {
             error_exit "Invalid JSON in file: $file"
         fi
         
-        # Check for required metadata fields
-        if ! grep -q '"connector_source"' "$file"; then
-            log "WARNING: File $file is missing 'connector_source' metadata field"
-        fi
-        if ! grep -q '"target_service"' "$file"; then
-            log "WARNING: File $file is missing 'target_service' metadata field"
-        fi
-        if ! grep -q '"connector_type"' "$file"; then
-            log "WARNING: File $file is missing 'connector_type' metadata field"
+        # Check for the required $origin section (with 'name' and 'version')
+        if ! python3 -c 'import json,sys; o=json.load(open(sys.argv[1])).get("$origin"); sys.exit(0 if isinstance(o,dict) and o.get("name") and o.get("version") else 1)' "$file" 2>/dev/null; then
+            log "WARNING: File $file is missing the '\$origin' section with 'name' and 'version' fields"
         fi
         
         file_count=$((file_count + 1))

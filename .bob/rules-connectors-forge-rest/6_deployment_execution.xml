@@ -2,7 +2,8 @@
 <deployment_execution_phase>
   <overview>
     This phase handles the final deployment of the REST connector(s) after all DSL configuration
-    files have been created. It provides four deployment options: Local (Docker), Serverless,
+    files have been created. It provides up to five deployment options: GenericRest (recommended,
+    codeless only; deploys and registers in one step), Local (Docker, developer only), Serverless,
     Self-hosted Server, and OpenShift.
   </overview>
 
@@ -120,7 +121,8 @@
   <phase_5_deployment_option_selection>
     <title>Deployment Option Selection</title>
     <description>
-      Present four deployment options and guide the user through the selected deployment process.
+      Present the deployment options available for the Phase 0 choice and guide the user through
+      the selected deployment process.
     </description>
 
     <step_1_present_deployment_options>
@@ -129,8 +131,10 @@
       <important_note>
         The deployment options presented depend on the deployment type chosen in Phase 0:
         - Developer option: Shows all 4 deployment options (Local, Serverless, Self-Hosted, OpenShift)
-        - Codeless option: Shows only 3 deployment options (Serverless, Self-Hosted, OpenShift)
+        - Codeless option: Shows 4 deployment options: GenericRest (RECOMMENDED, listed first),
+          Serverless, Self-Hosted, OpenShift.
           Local deployment is not available for codeless as it requires building a custom Docker image.
+        - GenericRest is NEVER offered for the Developer option.
       </important_note>
 
       <ask_for_developer>
@@ -147,12 +151,18 @@
       <ask_for_codeless>
         <when>Phase 0 deployment type is Codeless (pre-built image ghcr.io/marek-zuwala/connectors-forge:1.0.11.1)</when>
         <note>Local Docker deployment is NOT available for codeless — do not show it as an option</note>
+        <note>GenericRest MUST be listed first and marked as recommended</note>
         <ask_followup_question>
           <question>How would you like to deploy your REST API connector(s)?</question>
-          <suggest>1. Serverless — IBM Cloud Code Engine with automatic scaling</suggest>
-          <suggest>2. Self-Hosted — deploy to my own server infrastructure</suggest>
-          <suggest>3. OpenShift — deploy using Flight Operator (on-premises enterprise)</suggest>
+          <suggest>1. GenericRest (Recommended) — deploy and register in Cloud Pak for Data in a single step; no container to host</suggest>
+          <suggest>2. Serverless — IBM Cloud Code Engine with automatic scaling</suggest>
+          <suggest>3. Self-Hosted — deploy to my own server infrastructure</suggest>
+          <suggest>4. OpenShift — deploy using Flight Operator (on-premises enterprise)</suggest>
         </ask_followup_question>
+        <routing>
+          If the user selects GenericRest, follow step_7_handle_generic_rest_deployment, skip Phase 6,
+          and continue with Phase 7 (optional validation).
+        </routing>
       </ask_for_codeless>
     </step_1_present_deployment_options>
 
@@ -1991,6 +2001,156 @@ Required configuration:
         </wait_for_confirmation>
       </sub_step_2b_manual_deployment>
     </step_6_handle_openshift_deployment_developer>
+
+    <step_7_handle_generic_rest_deployment>
+      <title>GenericRest Deployment and Registration (Recommended, Codeless only)</title>
+      <when>Phase 0 deployment type is Codeless AND user selects the GenericRest option in Phase 5</when>
+
+      <description>
+        GenericRest merges deployment and registration into ONE step. A POST to /v2/datasource_types with
+        {"dsl_configuration": &lt;entire DSL&gt;} deploys the connector to Cloud Pak for Data and registers it
+        at the same time. No Docker image, hosting infrastructure or Flight hostname/port is needed.
+        Works for both IBM Cloud and on-premises Cloud Pak for Data.
+        After this step Phase 6 (registration) is SKIPPED; continue with Phase 7 (optional validation).
+      </description>
+
+      <sub_step_1_select_dsl_files>
+        <title>Select DSL Files</title>
+        <steps>
+          <step>List all .json files in sdk-gen/subprojects/connectors_forge_rest/src/main/resources/</step>
+          <step>For each file, read the "$connector_name" field to identify the connector name</step>
+          <step>Present the list as: filename → connector name</step>
+          <step>
+            Check that "$connector_name" starts with the "custom-" prefix. Cloud Pak for Data rejects GenericRest
+            connectors without it (HTTP 400, "must start with the 'custom-' prefix"). If it is missing, tell the
+            user and offer to rename it in the DSL file (e.g. spacex-api → custom-spacex-api) before deploying.
+          </step>
+          <step>Ask which files to deploy (the script deploys ONE DSL per run, taken from the dsl_file property; for several files, update dsl_file and run the script once per file)</step>
+        </steps>
+      </sub_step_1_select_dsl_files>
+
+      <sub_step_2_verify_properties_file>
+        <title>Create Properties File from Template</title>
+
+        <important_note>
+          The properties file is not visible to the mode (it is in .bobignore / .gitignore), so the user
+          must create it manually. NEVER ask the user to paste credentials into the chat.
+        </important_note>
+
+        <instructions>
+          <step priority="1">
+            Template: connectors-forge/scripts/deploy-generic-rest.properties.template
+          </step>
+          <step priority="2">
+            Copy it to connectors-forge/scripts/deploy-generic-rest.properties
+            - Unix/Linux/macOS: cp connectors-forge/scripts/deploy-generic-rest.properties.template connectors-forge/scripts/deploy-generic-rest.properties
+            - Windows: copy connectors-forge\scripts\deploy-generic-rest.properties.template connectors-forge\scripts\deploy-generic-rest.properties
+          </step>
+          <step priority="3">
+            Edit it and replace all placeholders (angle brackets):
+
+            AUTHENTICATION (choose ONE):
+            - IBM Cloud: apikey=&lt;your-api-key&gt;
+            - On-premises CP4D: comment out apikey, uncomment username and password
+
+            ENDPOINTS:
+            - auth_uri
+              * IBM Cloud: https://iam.cloud.ibm.com/identity/token (default)
+              * On-premises: https://&lt;your-cpd-host&gt;/icp4d-api/v1/authorize
+            - datasource_types_uri
+              * IBM Cloud: https://api.dataplatform.cloud.ibm.com:443/v2/datasource_types (default)
+              * On-premises: https://&lt;your-cpd-host&gt;/v2/datasource_types
+
+            DSL:
+            - dsl_file: path to the DSL .json; relative paths are resolved against the repository root,
+              e.g. sdk-gen/subprojects/connectors_forge_rest/src/main/resources/{connector-name}.json
+
+            OPTIONAL:
+            - ca_certificate_path: CA certificate (PEM) for on-premises clusters with a private CA
+
+            TLS certificate validation is always enabled; there is no option to disable it.
+          </step>
+        </instructions>
+
+        <ask_followup_question>
+          <question>Have you created deploy-generic-rest.properties from the template and configured all required values (authentication, auth_uri, datasource_types_uri, dsl_file)?</question>
+          <suggest>Yes, the properties file is configured and ready</suggest>
+          <suggest>No, I need help filling in the properties file</suggest>
+        </ask_followup_question>
+      </sub_step_2_verify_properties_file>
+
+      <sub_step_3_ask_execution_preference>
+        <title>Ask Execution Preference</title>
+        <ask_followup_question>
+          <question>Would you like me to run the GenericRest deployment script, or would you prefer to run it yourself?</question>
+          <suggest>Automatic — run the script for me</suggest>
+          <suggest>Manual — give me instructions and I'll run the script myself</suggest>
+        </ask_followup_question>
+      </sub_step_3_ask_execution_preference>
+
+      <sub_step_4a_automatic_execution>
+        <title>Automatic Execution</title>
+        <when>User chooses automatic execution</when>
+        <command_unix>connectors-forge/scripts/deploy-generic-rest.sh</command_unix>
+        <command_windows>connectors-forge\scripts\deploy-generic-rest.ps1</command_windows>
+        <description>
+          The script validates the properties, obtains a bearer token (API key for IBM Cloud,
+          username/password for on-premises), then POSTs the DSL to datasource_types_uri.
+          HTTP 200/201 means the connector is deployed AND registered.
+          The DSL file comes from the dsl_file property. If several DSL files were selected, ask the
+          user to set dsl_file to each file in turn and run the script once per file, sequentially,
+          reporting the result of each one.
+        </description>
+        <note>
+          Unix/Linux/macOS requires execute permission (chmod +x). Windows requires PowerShell 5.1 or later.
+        </note>
+        <error_handling>
+          <if_script_fails>
+            <action>Report the error and response body printed by the script</action>
+            <action>HTTP 401/403 or token failure: verify credentials, auth_uri and permissions in the properties file</action>
+            <action>Connection or TLS error: verify datasource_types_uri / auth_uri, network access, and set ca_certificate_path for private CAs (do NOT disable certificate validation)</action>
+            <action>HTTP 400: read the "message" in the printed response. Typical cause: $connector_name does not start with "custom-"; otherwise validate the DSL JSON and the $tables structure</action>
+            <action>Offer to retry or to provide manual instructions</action>
+          </if_script_fails>
+        </error_handling>
+      </sub_step_4a_automatic_execution>
+
+      <sub_step_4b_manual_execution>
+        <title>Manual Execution Instructions</title>
+        <when>User chooses manual execution</when>
+        <instructions>
+          1. Ensure connectors-forge/scripts/deploy-generic-rest.properties is configured.
+
+          Unix/Linux/macOS:
+             chmod +x connectors-forge/scripts/deploy-generic-rest.sh
+             connectors-forge/scripts/deploy-generic-rest.sh
+
+          Windows (PowerShell 5.1+):
+             .\connectors-forge\scripts\deploy-generic-rest.ps1
+
+          The DSL deployed is the one set in dsl_file. To deploy another DSL, change dsl_file and run
+          the script again. Let me know the result or any errors.
+        </instructions>
+        <wait_for_confirmation>
+          <description>Wait for the user to confirm success or report errors.</description>
+        </wait_for_confirmation>
+      </sub_step_4b_manual_execution>
+
+      <sub_step_5_after_success>
+        <title>After Successful Deployment</title>
+        <description>
+          Only after the user confirms success: inform the user that the connector(s) are deployed and
+          registered in Cloud Pak for Data (no separate registration is needed), SKIP Phase 6, and ask whether
+          to proceed to Phase 7 (validation with discovery tests).
+        </description>
+        <ask_followup_question>
+          <question>Your connector(s) were deployed and registered with Cloud Pak for Data in a single step. Would you like to validate them by running connector discovery tests? (optional but recommended)</question>
+          <suggest>Yes — validate with discovery tests</suggest>
+          <suggest>No — skip validation (I can run tests manually later)</suggest>
+        </ask_followup_question>
+      </sub_step_5_after_success>
+    </step_7_handle_generic_rest_deployment>
+
   </phase_5_deployment_option_selection>
 
   <phase_6_cp4d_registration>
@@ -1999,6 +2159,12 @@ Required configuration:
       After successful deployment, register the connector(s) with Cloud Pak for Data.
       The registration process differs based on the deployment type chosen in Phase 0.
     </description>
+
+    <skip_condition>
+      If the user deployed with the GenericRest option in Phase 5, this phase MUST be skipped:
+      GenericRest deploys and registers the connector in a single request, so the connector is
+      already registered. Go directly to Phase 7 (optional validation).
+    </skip_condition>
 
     <step_1_ask_registration_preference>
       <title>Ask Registration Preference</title>
@@ -2437,7 +2603,7 @@ Required configuration:
       After successful registration, validate that the connector(s) are properly registered
       and accessible in Cloud Pak for Data by running discovery tests.
     </description>
-    <when>After Phase 6 registration is completed (either automatic or manual)</when>
+    <when>After Phase 6 registration is completed (either automatic or manual), OR after a successful GenericRest deployment (which already includes registration)</when>
 
     <step_1_ask_validation_preference>
       <title>Ask About Validation Testing</title>
@@ -2506,7 +2672,7 @@ Required configuration:
           IMPORTANT: How to extract values from the connector configuration file:
           
           - DATASOURCE_TYPES: Use the exact value from $connector_name field in the config file
-            Example: If $connector_name is "github-api-connector", then DATASOURCE_TYPES=github-api-connector
+            Example: If $connector_name is "custom-github-api-connector", then DATASOURCE_TYPES=custom-github-api-connector
           
           - DISCOVERY_PATHS: Select ANY ONE key from $tables object and prefix it with forward slash
             Example: If $tables has "REPOSITORIES", "ISSUES", "PULL_REQUESTS" - choose just ONE: /REPOSITORIES
@@ -2796,7 +2962,8 @@ Required configuration:
 
   <behavioral_rules>
     <rule>Always ask about additional connectors after completing each configuration</rule>
-    <rule>Present deployment options based on Phase 0 choice (Developer: 4 options; Codeless: 3 options, excluding Local)</rule>
+    <rule>Present deployment options based on Phase 0 choice (Developer: 4 options; Codeless: 4 options, excluding Local and including the recommended GenericRest option listed first)</rule>
+    <rule>GenericRest is available ONLY when Codeless was chosen in Phase 0; it deploys and registers in one step, so Phase 6 is skipped after it</rule>
     <rule>For all options (Local, Serverless, Self-Hosted, OpenShift), offer automatic or manual execution</rule>
     <rule>Execute Gradle tasks sequentially, waiting for each to complete</rule>
     <rule>All Gradle tasks must be run from the sdk-gen directory</rule>

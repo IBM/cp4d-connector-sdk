@@ -219,7 +219,7 @@
       <configuration>
         <![CDATA[
 {
-  "$connector_name": "github-api-connector",
+  "$connector_name": "custom-github-api-connector",
   "$hostname": "https://api.github.com",
   "$authentication": "oauth2",
   "$tables": {
@@ -252,7 +252,7 @@
       <configuration>
         <![CDATA[
 {
-  "$connector_name": "Stripe API Connector",
+  "$connector_name": "custom-stripe-api-connector",
   "$hostname": "https://api.stripe.com",
   "$authentication": "api_key",
   "$tables": {
@@ -287,7 +287,7 @@
       <configuration>
         <![CDATA[
 {
-  "$connector_name": "JSONPlaceholder Connector",
+  "$connector_name": "custom-jsonplaceholder-connector",
   "$hostname": "https://jsonplaceholder.typicode.com",
   "$authentication": { "type": "none" },
   "$tables": {

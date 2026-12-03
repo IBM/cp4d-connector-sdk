@@ -58,7 +58,8 @@
       <name>Deployment Execution</name>
       <file>6_deployment_execution.xml</file>
       <description>
-        Select and execute deployment option: Local Docker, Serverless, Self-Hosted, or OpenShift.
+        Select and execute deployment option: Local Docker, Serverless, Self-Hosted, or OpenShift,
+        or (codeless only, RECOMMENDED) GenericRest, which deploys and registers in a single step.
         Build and deploy the connector(s) to the chosen environment.
       </description>
       <required>true</required>
@@ -73,6 +74,7 @@
       </description>
       <optional>true</optional>
       <note>User can choose to skip registration and do it later</note>
+      <note>Skipped when GenericRest was used in Phase 5 (it already registered the connector)</note>
     </phase>
     
     <phase number="7">
@@ -390,7 +392,7 @@
         <structure>
           <![CDATA[
 {
-  "$connector_name": "...",
+  "$connector_name": "custom-...",
   "$connector_label": "...",
   "$connector_description": "...",
   "$origin": { "name": "connector_forge", "version": "1.0.0" },
@@ -407,8 +409,9 @@
       <root_fields>
         <field name="$connector_name" required="true">
           <description>Internal name for the connector</description>
-          <format>kebab-case format (lowercase with hyphens)</format>
-          <example>spacex-api-connector</example>
+          <format>MUST start with the "custom-" prefix, followed by kebab-case (lowercase with hyphens)</format>
+          <example>custom-spacex-api-connector</example>
+          <note>Cloud Pak for Data rejects names without the "custom-" prefix (HTTP 400)</note>
         </field>
         
         <field name="$connector_label" required="true">

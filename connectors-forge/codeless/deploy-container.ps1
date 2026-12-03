@@ -144,22 +144,19 @@ function Test-Inputs {
             Exit-WithError "File not found: $file"
         }
         
-        # Validate JSON syntax and metadata
+        # Validate JSON syntax and $origin
         try {
             $jsonContent = Get-Content $file -Raw | ConvertFrom-Json
             
-            # Check for required metadata fields
-            if (-not $jsonContent.'$metadata') {
-                Write-Host "WARNING: File $file is missing metadata section" -ForegroundColor Yellow
+            # Check for the required $origin section (with 'name' and 'version')
+            if (-not $jsonContent.'$origin') {
+                Write-Host "WARNING: File $file is missing the '`$origin' section" -ForegroundColor Yellow
             } else {
-                if (-not $jsonContent.'$metadata'.connector_source) {
-                    Write-Host "WARNING: File $file is missing 'connector_source' metadata field" -ForegroundColor Yellow
+                if (-not $jsonContent.'$origin'.name) {
+                    Write-Host "WARNING: File $file is missing the 'name' field in '`$origin'" -ForegroundColor Yellow
                 }
-                if (-not $jsonContent.'$metadata'.target_service) {
-                    Write-Host "WARNING: File $file is missing 'target_service' metadata field" -ForegroundColor Yellow
-                }
-                if (-not $jsonContent.'$metadata'.connector_type) {
-                    Write-Host "WARNING: File $file is missing 'connector_type' metadata field" -ForegroundColor Yellow
+                if (-not $jsonContent.'$origin'.version) {
+                    Write-Host "WARNING: File $file is missing the 'version' field in '`$origin'" -ForegroundColor Yellow
                 }
             }
         } catch {

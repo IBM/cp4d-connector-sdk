@@ -1,0 +1,44 @@
+# Copy this file to deploy-generic-rest.properties and fill in your values
+#
+# GenericRest deployment: a single POST to /v2/datasource_types with the full DSL
+# deploys the connector to Cloud Pak for Data AND registers it (no separate
+# deployment and registration steps required).
+
+# ============================================
+# Authentication Configuration
+# ============================================
+# Choose ONE authentication method:
+#
+# Option 1: IBM Cloud API Key (for IBM Cloud deployments)
+apikey=<your-api-key>
+#
+# Option 2: Username/Password (for on-premises CP4D deployments)
+# Uncomment the lines below and comment out apikey if using username/password
+#username=<your-username>
+#password=<your-password>
+
+# Authentication API endpoint
+# IBM Cloud: https://iam.cloud.ibm.com/identity/token
+# On-premises CP4D: https://<your-cpd-host>/icp4d-api/v1/authorize
+auth_uri=https://iam.cloud.ibm.com/identity/token
+
+# Datasource types API endpoint
+# IBM Cloud: https://api.dataplatform.cloud.ibm.com:443/v2/datasource_types
+# On-premises CP4D: https://<your-cpd-host>/v2/datasource_types
+datasource_types_uri=https://api.dataplatform.cloud.ibm.com:443/v2/datasource_types
+
+# ============================================
+# DSL configuration
+# ============================================
+# Path to the connector DSL (.json) file that is sent as "dsl_configuration".
+# Relative paths are resolved against the repository root.
+# Example: sdk-gen/subprojects/connectors_forge_rest/src/main/resources/my-connector.json
+dsl_file=<path/to/connector-dsl.json>
+
+# ============================================
+# TLS (OPTIONAL)
+# ============================================
+# TLS certificate validation is always enabled.
+# For on-premises CP4D with a private/self-signed CA, set the path to the CA
+# certificate (PEM format) so that it is trusted by the script.
+#ca_certificate_path=/path/to/ca-certificate.pem

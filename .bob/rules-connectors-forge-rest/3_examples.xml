@@ -66,7 +66,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "spacex-api-connector",
+  "$connector_name": "custom-spacex-api-connector",
   "$connector_label": "SpaceX API",
   "$connector_description": "Connector for SpaceX public REST API - provides access to rockets, launches, capsules, and more",
   "$hostname": "https://api.spacexdata.com",
@@ -171,7 +171,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "example-api-key-auth-connector",
+  "$connector_name": "custom-example-api-key-auth-connector",
   "$connector_label": "Example API Key Authentication",
   "$connector_description": "Example REST API connector using API Key authentication",
   "$hostname": "https://api.example.com",
@@ -270,7 +270,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "nbp-api-connector",
+  "$connector_name": "custom-nbp-api-connector",
   "$connector_label": "NBP API",
   "$connector_description": "Connector for Polish National Bank (NBP) public REST API providing exchange rates and gold prices",
   "$hostname": "https://api.nbp.pl",
@@ -324,7 +324,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "example-oauth2-auth-connector",
+  "$connector_name": "custom-example-oauth2-auth-connector",
   "$connector_label": "Example OAuth2 Authentication",
   "$connector_description": "Example REST API connector using OAuth2 Bearer Token authentication",
   "$hostname": "https://api.example.com",
@@ -382,7 +382,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "example-basic-auth-connector",
+  "$connector_name": "custom-example-basic-auth-connector",
   "$connector_label": "Example Basic Authentication",
   "$connector_description": "Example REST API connector using Basic (username/password) authentication",
   "$hostname": "https://api.example.com",
@@ -451,7 +451,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "example-custom-auth-connector",
+  "$connector_name": "custom-example-custom-auth-connector",
   "$connector_label": "Example Custom Authentication",
   "$connector_description": "Example REST API connector using custom authentication headers",
   "$hostname": "https://api.example.com",
@@ -542,7 +542,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "braintree-connector",
+  "$connector_name": "custom-braintree-connector",
   "$connector_label": "Braintree",
   "$connector_description": "Connector for Braintree Payments REST API — provides access to customers, transactions, and more",
   "$origin": { "name": "connector_forge", "version": "1.0.0" },
@@ -856,7 +856,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "product-catalog-api",
+  "$connector_name": "custom-product-catalog-api",
   "$connector_label": "Product Catalog",
   "$connector_description": "Product catalog with complex nested structures",
   "$hostname": "https://api.example.com",
@@ -1002,7 +1002,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "github-api-connector",
+  "$connector_name": "custom-github-api-connector",
   "$connector_label": "GitHub API",
   "$connector_description": "Connector for GitHub REST API - provides access to repositories, issues, and more",
   "$hostname": "https://api.github.com",
@@ -1083,7 +1083,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "events-api-connector",
+  "$connector_name": "custom-events-api-connector",
   "$connector_label": "Events API",
   "$connector_description": "Connector for Events API with cursor-based pagination",
   "$hostname": "https://api.example.com",
@@ -1140,7 +1140,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "products-api-connector",
+  "$connector_name": "custom-products-api-connector",
   "$connector_label": "Products API",
   "$connector_description": "Connector for Products API with offset-based pagination",
   "$hostname": "https://api.example.com",
@@ -1225,7 +1225,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "advanced-products-api",
+  "$connector_name": "custom-advanced-products-api",
   "$connector_label": "Products API",
   "$connector_description": "Full-featured connector demonstrating all capabilities",
   "$hostname": "https://api.example.com",
@@ -1345,7 +1345,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "jsonplaceholder-connector",
+  "$connector_name": "custom-jsonplaceholder-connector",
   "$connector_label": "JSONPlaceholder",
   "$connector_description": "Connector for JSONPlaceholder fake REST API",
   "$origin": { "name": "connector_forge", "version": "1.0.0" },
@@ -1466,7 +1466,7 @@
     <configuration>
       <![CDATA[
 {
-  "$connector_name": "example-pm-connector",
+  "$connector_name": "custom-example-pm-connector",
   "$connector_label": "Example PM API",
   "$connector_description": "Connector for the Example Project Management API",
   "$origin": { "name": "connector_forge", "version": "1.0.0" },

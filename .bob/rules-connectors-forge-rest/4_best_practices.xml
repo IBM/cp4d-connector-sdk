@@ -213,27 +213,29 @@
     </rule>
 
     <rule priority="critical">
-      <name>Use kebab-case for Connector Names</name>
+      <name>Use kebab-case with the "custom-" Prefix for Connector Names</name>
       <description>
-        The $connector_name field MUST use kebab-case format (lowercase with hyphens).
-        This is the internal identifier used by the system.
+        The $connector_name field MUST use kebab-case format (lowercase with hyphens) and MUST start
+        with the "custom-" prefix. Cloud Pak for Data rejects GenericRest connectors whose name does
+        not start with "custom-" (HTTP 400). This is the internal identifier used by the system.
       </description>
-      <format>kebab-case (lowercase letters, numbers, and hyphens only)</format>
+      <format>custom-&lt;kebab-case&gt; (prefix "custom-", then lowercase letters, numbers, and hyphens only)</format>
       <examples>
-        <good>spacex-api-connector</good>
-        <good>github-api-connector</good>
-        <good>nbp-api-connector</good>
-        <good>example-oauth2-auth-connector</good>
+        <good>custom-spacex-api-connector</good>
+        <good>custom-github-api-connector</good>
+        <good>custom-nbp-api-connector</good>
+        <good>custom-example-oauth2-auth-connector</good>
       </examples>
       <wrong_examples>
+        <bad>spacex-api-connector (missing "custom-" prefix)</bad>
         <bad>SpaceX API Connector</bad>
-        <bad>GitHub_API_Connector</bad>
-        <bad>nbp_api_connector</bad>
+        <bad>custom-GitHub_API_Connector</bad>
+        <bad>custom_nbp_api_connector</bad>
         <bad>Example OAuth2 Auth Connector</bad>
       </wrong_examples>
       <note>
         The $connector_label field can use Title Case with spaces for display purposes,
-        but $connector_name must always be kebab-case.
+        but $connector_name must always start with "custom-" and be kebab-case.
       </note>
     </rule>
 
@@ -259,7 +261,7 @@
       <correct>
         <![CDATA[
 {
-  "$connector_name": "salesforce-connector",
+  "$connector_name": "custom-salesforce-connector",
   "$connector_label": "Salesforce",
   "$connector_description": "Connect to Salesforce API",
   "$origin": { "name": "connector_forge", "version": "1.0.0" },
@@ -272,7 +274,7 @@
       <wrong>
         <![CDATA[
 {
-  "$connector_name": "salesforce-connector",
+  "$connector_name": "custom-salesforce-connector",
   "$connector_label": "Salesforce",
   "$connector_description": "Connect to Salesforce API",
   "$hostname": "https://api.salesforce.com",
@@ -399,7 +401,7 @@
       <wrong>
         <![CDATA[
 {
-  "$connector_name": "My API",
+  "$connector_name": "custom-my-api",
   "$hostname": "https://api.example.com",
   "$tables": { ... }
 }
@@ -408,7 +410,7 @@
       <correct>
         <![CDATA[
 {
-  "$connector_name": "My API",
+  "$connector_name": "custom-my-api",
   "$hostname": "https://api.example.com",
   "$authentication": { "type": "none" },
   "$tables": { ... }
@@ -499,7 +501,7 @@
       <wrong>
         <![CDATA[
 {
-  "$connector_name": "dwolla-connector",
+  "$connector_name": "custom-dwolla-connector",
   "$hostname": "https://api.dwolla.com",
   "$authentication": { "type": "api_key", "headers": [...] },
   "$tables": { ... }
@@ -511,7 +513,7 @@
       <correct>
         <![CDATA[
 {
-  "$connector_name": "dwolla-connector",
+  "$connector_name": "custom-dwolla-connector",
   "$hostname": "https://api.dwolla.com",
   "$accept_header": "application/vnd.dwolla.v1.hal+json",
   "$authentication": { "type": "api_key", "headers": [...] },
