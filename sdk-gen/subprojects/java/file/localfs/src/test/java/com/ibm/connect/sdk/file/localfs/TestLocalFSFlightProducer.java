@@ -313,6 +313,7 @@ public class TestLocalFSFlightProducer extends FileTestSuite
                 "metadata_json.scenario",
                 "metadata_orc.scenario",
                 "metadata_parquet.scenario",
+                "metadata_avro.scenario",
                 "metadata_xml.scenario",
                 "negative_missing_file.scenario",
                 "discover_root.scenario",
@@ -323,8 +324,9 @@ public class TestLocalFSFlightProducer extends FileTestSuite
                 "read_csv_encoding.scenario",
                 "read_delimited_pipe.scenario",
                 "read_json.scenario",
-                "read_orc.scenario",
-                "read_parquet.scenario",
+                "readwrite_orc.scenario",
+                "readwrite_parquet.scenario",
+                "readwrite_avro.scenario",
                 "read_xml.scenario");
     }
 
