@@ -195,10 +195,10 @@ public class JsonToArrowStream implements Closeable
 
                 if ("cursor".equals(paginationConfig.getType())) {
                     final JsonNode cursorNode = extractJsonPath(rootNode, paginationConfig.getNextCursorPath());
-                    nextCursor = (cursorNode != null && !cursorNode.isNull()) ? cursorNode.asText() : null;
+                    nextCursor = !isNodeNull(cursorNode) ? cursorNode.asText() : null;
                 } else {
                     final JsonNode urlNode = extractJsonPath(rootNode, paginationConfig.getNextUrlPath());
-                    nextPageUrl = (urlNode != null && !urlNode.isNull()) ? urlNode.asText() : null;
+                    nextPageUrl = (!isNodeNull(urlNode)) ? urlNode.asText() : null;
                 }
 
                 JsonNode dataNode = rootNode;
@@ -304,7 +304,7 @@ public class JsonToArrowStream implements Closeable
         }
 
         final List<String> values = new ArrayList<>();
-        if (root == null || root.isNull()) {
+        if (isNodeNull(root)) {
             LOGGER.warn("source_data_path '{}' not found in lookup response; returning no values", dataPath);
             return values;
         }
@@ -312,7 +312,7 @@ public class JsonToArrowStream implements Closeable
             for (final JsonNode item : root) {
                 if (item.isObject()) {
                     final JsonNode valueNode = resolveFieldPath(item, fieldName);
-                    if (valueNode != null && !valueNode.isNull()) {
+                    if (!isNodeNull(valueNode)) {
                         final String val = valueNode.asText(null);
                         if (val != null && !val.isEmpty()) {
                             values.add(val);
@@ -323,7 +323,7 @@ public class JsonToArrowStream implements Closeable
         } else if (root.isObject()) {
             // Single-object response — unlikely for a lookup but handle gracefully
             final JsonNode valueNode = resolveFieldPath(root, fieldName);
-            if (valueNode != null && !valueNode.isNull()) {
+            if (!isNodeNull(valueNode)) {
                 final String val = valueNode.asText(null);
                 if (val != null && !val.isEmpty()) {
                     values.add(val);
@@ -435,7 +435,7 @@ public class JsonToArrowStream implements Closeable
         final String head = fieldPath.substring(0, dotIndex);
         final String tail = fieldPath.substring(dotIndex + 1);
         final JsonNode child = node.get(head);
-        if (child == null || child.isNull() || !child.isObject()) {
+        if (isNodeNull(child) || !child.isObject()) {
             return null;
         }
         return resolveFieldPath(child, tail);
@@ -461,7 +461,7 @@ public class JsonToArrowStream implements Closeable
 
     private static Object convertValue(JsonNode node, RestFieldDefinition fieldDef, boolean strict)
     {
-        if (node == null || node.isNull()) {
+        if (isNodeNull(node)) {
             return null;
         }
         if (node.isObject() || node.isArray()) {
@@ -755,7 +755,7 @@ public class JsonToArrowStream implements Closeable
         }
         JsonNode current = node;
         for (final String segment : path.split("\\.")) {
-            if (current == null || current.isNull()) {
+            if (isNodeNull(current)) {
                 return null;
             }
             if (current.isArray()) {
@@ -772,7 +772,8 @@ public class JsonToArrowStream implements Closeable
         return current;
     }
 
-    private static boolean isNodeNull(JsonNode jn) {
+    private static boolean isNodeNull(JsonNode jn) 
+    {
         return jn == null || jn.isNull();
     }
 }
