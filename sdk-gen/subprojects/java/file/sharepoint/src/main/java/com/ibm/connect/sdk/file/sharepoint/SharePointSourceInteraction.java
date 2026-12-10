@@ -196,15 +196,6 @@ public class SharePointSourceInteraction extends FileSourceInteraction
      * {@inheritDoc}
      */
     @Override
-    public List<CustomFlightAssetField> getFields()
-    {
-        return getAsset().getFields();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
     public void close() throws Exception
     {
         super.close();
