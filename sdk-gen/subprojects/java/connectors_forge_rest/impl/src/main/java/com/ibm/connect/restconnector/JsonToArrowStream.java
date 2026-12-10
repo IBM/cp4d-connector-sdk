@@ -206,7 +206,7 @@ public class JsonToArrowStream implements Closeable
                     dataNode = extractJsonPath(rootNode, dataPath);
                 }
 
-                if (dataNode == null || dataNode.isNull()) {
+                if (isNodeNull(dataNode)) {
                     LOGGER.warn("Data path '{}' not found in JSON response; returning 0 rows", dataPath);
                     recordsInPage = 0;
                 } else {
@@ -373,7 +373,7 @@ public class JsonToArrowStream implements Closeable
             }
             final JsonNode rootNode = OBJECT_MAPPER.readTree(jsonParser);
             final JsonNode dataNode = extractJsonPath(rootNode, dataPath);
-            if (dataNode == null || dataNode.isNull()) {
+            if (isNodeNull(dataNode)) {
                 LOGGER.warn("Data path '{}' not found in JSON response; returning 0 rows", dataPath);
                 return 0;
             }
@@ -770,5 +770,9 @@ public class JsonToArrowStream implements Closeable
             }
         }
         return current;
+    }
+
+    private static boolean isNodeNull(JsonNode jn) {
+        return jn == null || jn.isNull();
     }
 }
