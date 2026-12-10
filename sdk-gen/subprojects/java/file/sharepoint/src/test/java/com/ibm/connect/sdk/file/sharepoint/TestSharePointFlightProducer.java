@@ -102,6 +102,8 @@ public class TestSharePointFlightProducer extends FileTestSuite
     /**
      * Skip every test when SharePoint credentials are absent from tests.properties, and
      * make sure the known read file exists in the work folder.
+     *
+     * @throws Exception
      */
     @Before
     public void setUp() throws Exception
@@ -369,6 +371,8 @@ public class TestSharePointFlightProducer extends FileTestSuite
     /**
      * {@code get_acl} on a valid path must return the standard ACL response
      * structure: allow / deny / inheritance / precedence.
+     *
+     * @throws Exception
      */
     @Test
     public void testGetAcl() throws Exception
@@ -415,6 +419,8 @@ public class TestSharePointFlightProducer extends FileTestSuite
     /**
      * {@code get_file_metadata} on a valid file path must return
      * {@code last_modified} and {@code size}.
+     *
+     * @throws Exception
      */
     @Test
     public void testGetFileMetadata() throws Exception

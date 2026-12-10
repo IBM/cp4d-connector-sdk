@@ -46,6 +46,10 @@ public class SharePointDatasourceType extends CustomFlightDatasourceType
      */
     public static final String ACTION_GET_FILE_METADATA = SharePointConnector.ACTION_GET_FILE_METADATA;
 
+    private static final String CREDENTIALS_GROUP = "credentials";
+    private static final String FILE_NAME = "file_name";
+    private static final String FILE_FORMAT = "file_format";
+
     /**
      * Defines a custom data source type for SharePoint.
      */
@@ -63,148 +67,107 @@ public class SharePointDatasourceType extends CustomFlightDatasourceType
         final CustomFlightDatasourceTypeProperties properties = new CustomFlightDatasourceTypeProperties();
         setProperties(properties);
 
-        // Define the connection properties.
-        properties.addConnectionItem(
-                new CustomDatasourceTypeProperty().name("tenant_id")
-                        .label(SharePointLabels.CONNECTION_TENANT_ID_LABEL.format())
-                        .description(SharePointLabels.CONNECTION_TENANT_ID_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true).masked(false).group("credentials"));
-        properties.addConnectionItem(
-                new CustomDatasourceTypeProperty().name("client_id")
-                        .label(SharePointLabels.CONNECTION_CLIENT_ID_LABEL.format())
-                        .description(SharePointLabels.CONNECTION_CLIENT_ID_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true).masked(false).group("credentials"));
-        properties.addConnectionItem(
-                new CustomDatasourceTypeProperty().name("client_secret")
-                        .label(SharePointLabels.CONNECTION_CLIENT_SECRET_LABEL.format())
-                        .description(SharePointLabels.CONNECTION_CLIENT_SECRET_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true).masked(true).group("credentials"));
-        properties.addConnectionItem(
-                new CustomDatasourceTypeProperty().name("refresh_token")
-                        .label(SharePointLabels.CONNECTION_REFRESH_TOKEN_LABEL.format())
-                        .description(SharePointLabels.CONNECTION_REFRESH_TOKEN_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true).masked(true).group("credentials"));
-        properties.addConnectionItem(
-                new CustomDatasourceTypeProperty().name("site")
-                        .label(SharePointLabels.CONNECTION_SITE_LABEL.format())
-                        .description(SharePointLabels.CONNECTION_SITE_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true).masked(false).group("credentials"));
-        properties.addConnectionItem(
-                new CustomDatasourceTypeProperty().name("url")
-                        .label(SharePointLabels.CONNECTION_URL_LABEL.format())
-                        .description(SharePointLabels.CONNECTION_URL_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(false).masked(false).group("credentials"));
+        addConnectionProperties(properties);
+        addTargetProperties(properties);
+        addSourceProperties(properties);
+        addDiscovery();
+        addActions();
+    }
 
-        // Define the target interaction properties.
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("file_name")
-                .label(SharePointLabels.TARGET_FILE_NAME_LABEL.format())
-                .description(SharePointLabels.TARGET_FILE_NAME_DESCRIPTION.format())
-                .type(TypeEnum.STRING).required(true));
+    private static void addConnectionProperties(CustomFlightDatasourceTypeProperties properties)
+    {
+        properties.addConnectionItem(connectionProperty("tenant_id", SharePointLabels.CONNECTION_TENANT_ID_LABEL.format(),
+                SharePointLabels.CONNECTION_TENANT_ID_DESCRIPTION.format(), true, false));
+        properties.addConnectionItem(connectionProperty("client_id", SharePointLabels.CONNECTION_CLIENT_ID_LABEL.format(),
+                SharePointLabels.CONNECTION_CLIENT_ID_DESCRIPTION.format(), true, false));
+        properties.addConnectionItem(connectionProperty("client_secret", SharePointLabels.CONNECTION_CLIENT_SECRET_LABEL.format(),
+                SharePointLabels.CONNECTION_CLIENT_SECRET_DESCRIPTION.format(), true, true));
+        properties.addConnectionItem(connectionProperty("refresh_token", SharePointLabels.CONNECTION_REFRESH_TOKEN_LABEL.format(),
+                SharePointLabels.CONNECTION_REFRESH_TOKEN_DESCRIPTION.format(), true, true));
+        properties.addConnectionItem(connectionProperty("site", SharePointLabels.CONNECTION_SITE_LABEL.format(),
+                SharePointLabels.CONNECTION_SITE_DESCRIPTION.format(), true, false));
+        properties.addConnectionItem(connectionProperty("url", SharePointLabels.CONNECTION_URL_LABEL.format(),
+                SharePointLabels.CONNECTION_URL_DESCRIPTION.format(), false, false));
+    }
+
+    private static void addTargetProperties(CustomFlightDatasourceTypeProperties properties)
+    {
+        properties.addTargetItem(property(FILE_NAME, SharePointLabels.TARGET_FILE_NAME_LABEL.format(),
+                SharePointLabels.TARGET_FILE_NAME_DESCRIPTION.format(), TypeEnum.STRING, true));
         // file_format: "binary" writes raw bytes; structured formats delegate to Spark.
-        properties.addTargetItem(
-                new CustomDatasourceTypeProperty().name("file_format").label(FileLabels.TARGET_FILE_FORMAT_LABEL.format())
-                        .description(FileLabels.TARGET_FILE_FORMAT_DESCRIPTION.format()).type(TypeEnum.ENUM).required(false)
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("avro").label(FileLabels.TARGET_FILE_FORMAT_VALUE_AVRO_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value(FileConnector.FILE_FORMAT_BINARY).label(SharePointLabels.TARGET_FILE_FORMAT_BINARY_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("csv").label(FileLabels.TARGET_FILE_FORMAT_VALUE_CSV_LABEL.format()))
-                        .addValuesItem(new DatasourceTypePropertyValues().value("delimited")
-                                .label(FileLabels.TARGET_FILE_FORMAT_VALUE_DELIMITED_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("json").label(FileLabels.TARGET_FILE_FORMAT_VALUE_JSON_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("orc").label(FileLabels.TARGET_FILE_FORMAT_VALUE_ORC_LABEL.format()))
-                        .addValuesItem(new DatasourceTypePropertyValues().value("parquet")
-                                .label(FileLabels.TARGET_FILE_FORMAT_VALUE_PARQUET_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("xml").label(FileLabels.TARGET_FILE_FORMAT_VALUE_XML_LABEL.format())));
+        properties.addTargetItem(enumProperty(FILE_FORMAT, FileLabels.TARGET_FILE_FORMAT_LABEL.format(),
+                FileLabels.TARGET_FILE_FORMAT_DESCRIPTION.format(),
+                value("avro", FileLabels.TARGET_FILE_FORMAT_VALUE_AVRO_LABEL.format()),
+                value(FileConnector.FILE_FORMAT_BINARY, SharePointLabels.TARGET_FILE_FORMAT_BINARY_LABEL.format()),
+                value("csv", FileLabels.TARGET_FILE_FORMAT_VALUE_CSV_LABEL.format()),
+                value("delimited", FileLabels.TARGET_FILE_FORMAT_VALUE_DELIMITED_LABEL.format()),
+                value("json", FileLabels.TARGET_FILE_FORMAT_VALUE_JSON_LABEL.format()),
+                value("orc", FileLabels.TARGET_FILE_FORMAT_VALUE_ORC_LABEL.format()),
+                value("parquet", FileLabels.TARGET_FILE_FORMAT_VALUE_PARQUET_LABEL.format()),
+                value("xml", FileLabels.TARGET_FILE_FORMAT_VALUE_XML_LABEL.format())));
+
         // CSV and delimited options
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("date_format").label(FileLabels.TARGET_DATE_FORMAT_LABEL.format())
-                .description(FileLabels.TARGET_DATE_FORMAT_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("encoding").label(FileLabels.TARGET_ENCODING_LABEL.format())
-                .description(FileLabels.TARGET_ENCODING_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("escape_character_value")
-                .label(FileLabels.TARGET_ESCAPE_CHARACTER_VALUE_LABEL.format())
-                .description(FileLabels.TARGET_ESCAPE_CHARACTER_VALUE_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("field_delimiter_value")
-                .label(FileLabels.TARGET_FIELD_DELIMITER_VALUE_LABEL.format())
-                .description(FileLabels.TARGET_FIELD_DELIMITER_VALUE_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(
-                new CustomDatasourceTypeProperty().name("first_line_header").label(FileLabels.TARGET_FIRST_LINE_HEADER_LABEL.format())
-                        .description(FileLabels.TARGET_FIRST_LINE_HEADER_DESCRIPTION.format()).type(TypeEnum.BOOLEAN).required(false));
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("null_value").label(FileLabels.TARGET_NULL_VALUE_LABEL.format())
-                .description(FileLabels.TARGET_NULL_VALUE_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("quote_character_value")
-                .label(FileLabels.TARGET_QUOTE_CHARACTER_VALUE_LABEL.format())
-                .description(FileLabels.TARGET_QUOTE_CHARACTER_VALUE_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(
-                new CustomDatasourceTypeProperty().name("row_delimiter_value").label(FileLabels.TARGET_ROW_DELIMITER_VALUE_LABEL.format())
-                        .description(FileLabels.TARGET_ROW_DELIMITER_VALUE_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(
-                new CustomDatasourceTypeProperty().name("time_zone_format").label(FileLabels.TARGET_TIME_ZONE_FORMAT_LABEL.format())
-                        .description(FileLabels.TARGET_TIME_ZONE_FORMAT_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
-        properties.addTargetItem(
-                new CustomDatasourceTypeProperty().name("timestamp_format").label(FileLabels.TARGET_TIMESTAMP_FORMAT_LABEL.format())
-                        .description(FileLabels.TARGET_TIMESTAMP_FORMAT_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
+        properties.addTargetItem(stringProperty("date_format", FileLabels.TARGET_DATE_FORMAT_LABEL.format(),
+                FileLabels.TARGET_DATE_FORMAT_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("encoding", FileLabels.TARGET_ENCODING_LABEL.format(),
+                FileLabels.TARGET_ENCODING_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("escape_character_value", FileLabels.TARGET_ESCAPE_CHARACTER_VALUE_LABEL.format(),
+                FileLabels.TARGET_ESCAPE_CHARACTER_VALUE_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("field_delimiter_value", FileLabels.TARGET_FIELD_DELIMITER_VALUE_LABEL.format(),
+                FileLabels.TARGET_FIELD_DELIMITER_VALUE_DESCRIPTION.format()));
+        properties.addTargetItem(property("first_line_header", FileLabels.TARGET_FIRST_LINE_HEADER_LABEL.format(),
+                FileLabels.TARGET_FIRST_LINE_HEADER_DESCRIPTION.format(), TypeEnum.BOOLEAN, false));
+        properties.addTargetItem(stringProperty("null_value", FileLabels.TARGET_NULL_VALUE_LABEL.format(),
+                FileLabels.TARGET_NULL_VALUE_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("quote_character_value", FileLabels.TARGET_QUOTE_CHARACTER_VALUE_LABEL.format(),
+                FileLabels.TARGET_QUOTE_CHARACTER_VALUE_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("row_delimiter_value", FileLabels.TARGET_ROW_DELIMITER_VALUE_LABEL.format(),
+                FileLabels.TARGET_ROW_DELIMITER_VALUE_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("time_zone_format", FileLabels.TARGET_TIME_ZONE_FORMAT_LABEL.format(),
+                FileLabels.TARGET_TIME_ZONE_FORMAT_DESCRIPTION.format()));
+        properties.addTargetItem(stringProperty("timestamp_format", FileLabels.TARGET_TIMESTAMP_FORMAT_LABEL.format(),
+                FileLabels.TARGET_TIMESTAMP_FORMAT_DESCRIPTION.format()));
+
         // XML options
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("row_tag").label(FileLabels.TARGET_ROW_TAG_LABEL.format())
-                .description(FileLabels.TARGET_ROW_TAG_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
+        properties.addTargetItem(stringProperty("row_tag", FileLabels.TARGET_ROW_TAG_LABEL.format(),
+                FileLabels.TARGET_ROW_TAG_DESCRIPTION.format()));
+
         // ORC and Parquet options
-        properties.addTargetItem(new CustomDatasourceTypeProperty().name("compression").label(FileLabels.TARGET_COMPRESSION_LABEL.format())
-                .description(FileLabels.TARGET_COMPRESSION_DESCRIPTION.format()).type(TypeEnum.ENUM).required(false)
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("none").label(FileLabels.TARGET_COMPRESSION_VALUE_NONE_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("brotli").label(FileLabels.TARGET_COMPRESSION_VALUE_BROTLI_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("gzip").label(FileLabels.TARGET_COMPRESSION_VALUE_GZIP_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("lzo").label(FileLabels.TARGET_COMPRESSION_VALUE_LZO_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("lz4").label(FileLabels.TARGET_COMPRESSION_VALUE_LZ4_LABEL.format()))
-                .addValuesItem(new DatasourceTypePropertyValues().value("lz4_raw")
-                        .label(FileLabels.TARGET_COMPRESSION_VALUE_LZ4_RAW_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("snappy").label(FileLabels.TARGET_COMPRESSION_VALUE_SNAPPY_LABEL.format()))
-                .addValuesItem(new DatasourceTypePropertyValues().value("uncompressed")
-                        .label(FileLabels.TARGET_COMPRESSION_VALUE_UNCOMPRESSED_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("zlib").label(FileLabels.TARGET_COMPRESSION_VALUE_ZLIB_LABEL.format()))
-                .addValuesItem(
-                        new DatasourceTypePropertyValues().value("zstd").label(FileLabels.TARGET_COMPRESSION_VALUE_ZSTD_LABEL.format())));
+        properties.addTargetItem(enumProperty("compression", FileLabels.TARGET_COMPRESSION_LABEL.format(),
+                FileLabels.TARGET_COMPRESSION_DESCRIPTION.format(),
+                value("none", FileLabels.TARGET_COMPRESSION_VALUE_NONE_LABEL.format()),
+                value("brotli", FileLabels.TARGET_COMPRESSION_VALUE_BROTLI_LABEL.format()),
+                value("gzip", FileLabels.TARGET_COMPRESSION_VALUE_GZIP_LABEL.format()),
+                value("lzo", FileLabels.TARGET_COMPRESSION_VALUE_LZO_LABEL.format()),
+                value("lz4", FileLabels.TARGET_COMPRESSION_VALUE_LZ4_LABEL.format()),
+                value("lz4_raw", FileLabels.TARGET_COMPRESSION_VALUE_LZ4_RAW_LABEL.format()),
+                value("snappy", FileLabels.TARGET_COMPRESSION_VALUE_SNAPPY_LABEL.format()),
+                value("uncompressed", FileLabels.TARGET_COMPRESSION_VALUE_UNCOMPRESSED_LABEL.format()),
+                value("zlib", FileLabels.TARGET_COMPRESSION_VALUE_ZLIB_LABEL.format()),
+                value("zstd", FileLabels.TARGET_COMPRESSION_VALUE_ZSTD_LABEL.format())));
+    }
 
-        // Define the source interaction properties.
-        properties.addSourceItem(
-                new CustomDatasourceTypeProperty().name("file_name")
-                        .label(SharePointLabels.SOURCE_FILE_NAME_LABEL.format())
-                        .description(SharePointLabels.SOURCE_FILE_NAME_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true));
+    private static void addSourceProperties(CustomFlightDatasourceTypeProperties properties)
+    {
+        properties.addSourceItem(property(FILE_NAME, SharePointLabels.SOURCE_FILE_NAME_LABEL.format(),
+                SharePointLabels.SOURCE_FILE_NAME_DESCRIPTION.format(), TypeEnum.STRING, true));
         // file_format: "binary" triggers raw byte streaming; structured formats delegate to Spark.
-        properties.addSourceItem(
-                new CustomDatasourceTypeProperty().name("file_format").label(FileLabels.SOURCE_FILE_FORMAT_LABEL.format())
-                        .description(FileLabels.SOURCE_FILE_FORMAT_DESCRIPTION.format()).type(TypeEnum.ENUM).required(false)
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("avro").label(FileLabels.SOURCE_FILE_FORMAT_VALUE_AVRO_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value(FileConnector.FILE_FORMAT_BINARY).label(SharePointLabels.SOURCE_FILE_FORMAT_BINARY_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("csv").label(FileLabels.SOURCE_FILE_FORMAT_VALUE_CSV_LABEL.format()))
-                        .addValuesItem(new DatasourceTypePropertyValues().value("delimited")
-                                .label(FileLabels.SOURCE_FILE_FORMAT_VALUE_DELIMITED_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("json").label(FileLabels.SOURCE_FILE_FORMAT_VALUE_JSON_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("orc").label(FileLabels.SOURCE_FILE_FORMAT_VALUE_ORC_LABEL.format()))
-                        .addValuesItem(new DatasourceTypePropertyValues().value("parquet")
-                                .label(FileLabels.SOURCE_FILE_FORMAT_VALUE_PARQUET_LABEL.format()))
-                        .addValuesItem(
-                                new DatasourceTypePropertyValues().value("xml").label(FileLabels.SOURCE_FILE_FORMAT_VALUE_XML_LABEL.format())));
-        properties.addSourceItem(
-                new CustomDatasourceTypeProperty().name("byte_limit").label(FileLabels.SOURCE_BYTE_LIMIT_LABEL.format())
-                        .description(FileLabels.SOURCE_BYTE_LIMIT_DESCRIPTION.format()).type(TypeEnum.STRING).required(false));
+        properties.addSourceItem(enumProperty(FILE_FORMAT, FileLabels.SOURCE_FILE_FORMAT_LABEL.format(),
+                FileLabels.SOURCE_FILE_FORMAT_DESCRIPTION.format(),
+                value("avro", FileLabels.SOURCE_FILE_FORMAT_VALUE_AVRO_LABEL.format()),
+                value(FileConnector.FILE_FORMAT_BINARY, SharePointLabels.SOURCE_FILE_FORMAT_BINARY_LABEL.format()),
+                value("csv", FileLabels.SOURCE_FILE_FORMAT_VALUE_CSV_LABEL.format()),
+                value("delimited", FileLabels.SOURCE_FILE_FORMAT_VALUE_DELIMITED_LABEL.format()),
+                value("json", FileLabels.SOURCE_FILE_FORMAT_VALUE_JSON_LABEL.format()),
+                value("orc", FileLabels.SOURCE_FILE_FORMAT_VALUE_ORC_LABEL.format()),
+                value("parquet", FileLabels.SOURCE_FILE_FORMAT_VALUE_PARQUET_LABEL.format()),
+                value("xml", FileLabels.SOURCE_FILE_FORMAT_VALUE_XML_LABEL.format())));
+        properties.addSourceItem(stringProperty("byte_limit", FileLabels.SOURCE_BYTE_LIMIT_LABEL.format(),
+                FileLabels.SOURCE_BYTE_LIMIT_DESCRIPTION.format()));
+    }
 
+    private void addDiscovery()
+    {
         // Define the asset types that can be discovered.
         final DatasourceTypeDiscovery discovery = new DatasourceTypeDiscovery();
         setDiscovery(discovery);
@@ -212,51 +175,71 @@ public class SharePointDatasourceType extends CustomFlightDatasourceType
         discovery.addAssetTypesItem(new DiscoveryAssetType().name("file").label(FileLabels.ASSET_TYPE_FILE_LABEL.format()));
 
         // Define which properties form the asset path.
-        discovery.addPathPropertiesItem(new DiscoveryPathProperty().propertyName("file_name")
+        discovery.addPathPropertiesItem(new DiscoveryPathProperty().propertyName(FILE_NAME)
                 .addSegmentsItem(new DiscoveryPathSegment().assetTypes("folder").repeatable(true))
                 .addSegmentsItem(new DiscoveryPathSegment().assetTypes("file").repeatable(false)));
+    }
 
-        // Define the get_acl action.
-        final CustomDatasourceTypeActionProperties aclActionProperties = new CustomDatasourceTypeActionProperties();
-        final CustomDatasourceTypeAction aclAction = new CustomDatasourceTypeAction().name(ACTION_GET_ACL)
-                .description(SharePointLabels.ACTION_GET_ACL_DESCRIPTION.format()).properties(aclActionProperties);
-        aclActionProperties.addInputItem(
-                new CustomDatasourceTypeProperty().name(SharePointConnector.ACTION_PATH_PROP)
-                        .label(SharePointLabels.ACTION_GET_ACL_INPUT_PATH_LABEL.format())
-                        .description(SharePointLabels.ACTION_GET_ACL_INPUT_PATH_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true));
-        aclActionProperties.addOutputItem(
-                new CustomDatasourceTypeProperty().name("allow")
-                        .label(SharePointLabels.ACTION_GET_ACL_OUTPUT_ALLOW_LABEL.format())
-                        .description(SharePointLabels.ACTION_GET_ACL_OUTPUT_ALLOW_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true));
-        aclActionProperties.addOutputItem(
-                new CustomDatasourceTypeProperty().name("deny")
-                        .label(SharePointLabels.ACTION_GET_ACL_OUTPUT_DENY_LABEL.format())
-                        .description(SharePointLabels.ACTION_GET_ACL_OUTPUT_DENY_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true));
-        addActionsItem(aclAction);
+    private void addActions()
+    {
+        addActionsItem(action(ACTION_GET_ACL, SharePointLabels.ACTION_GET_ACL_DESCRIPTION.format(),
+                property(SharePointConnector.ACTION_PATH_PROP, SharePointLabels.ACTION_GET_ACL_INPUT_PATH_LABEL.format(),
+                        SharePointLabels.ACTION_GET_ACL_INPUT_PATH_DESCRIPTION.format(), TypeEnum.STRING, true),
+                property("allow", SharePointLabels.ACTION_GET_ACL_OUTPUT_ALLOW_LABEL.format(),
+                        SharePointLabels.ACTION_GET_ACL_OUTPUT_ALLOW_DESCRIPTION.format(), TypeEnum.STRING, true),
+                property("deny", SharePointLabels.ACTION_GET_ACL_OUTPUT_DENY_LABEL.format(),
+                        SharePointLabels.ACTION_GET_ACL_OUTPUT_DENY_DESCRIPTION.format(), TypeEnum.STRING, true)));
 
-        // Define the get_file_metadata action.
-        final CustomDatasourceTypeActionProperties metadataActionProperties = new CustomDatasourceTypeActionProperties();
-        final CustomDatasourceTypeAction metadataAction = new CustomDatasourceTypeAction().name(ACTION_GET_FILE_METADATA)
-                .description(SharePointLabels.ACTION_GET_FILE_METADATA_DESCRIPTION.format()).properties(metadataActionProperties);
-        metadataActionProperties.addInputItem(
-                new CustomDatasourceTypeProperty().name(SharePointConnector.ACTION_PATH_PROP)
-                        .label(SharePointLabels.ACTION_GET_FILE_METADATA_INPUT_PATH_LABEL.format())
-                        .description(SharePointLabels.ACTION_GET_FILE_METADATA_INPUT_PATH_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true));
-        metadataActionProperties.addOutputItem(
-                new CustomDatasourceTypeProperty().name("last_modified")
-                        .label(SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_LAST_MODIFIED_LABEL.format())
-                        .description(SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_LAST_MODIFIED_DESCRIPTION.format())
-                        .type(TypeEnum.STRING).required(true));
-        metadataActionProperties.addOutputItem(
-                new CustomDatasourceTypeProperty().name("size")
-                        .label(SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_SIZE_LABEL.format())
-                        .description(SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_SIZE_DESCRIPTION.format())
-                        .type(TypeEnum.INTEGER).required(true));
-        addActionsItem(metadataAction);
+        addActionsItem(action(ACTION_GET_FILE_METADATA, SharePointLabels.ACTION_GET_FILE_METADATA_DESCRIPTION.format(),
+                property(SharePointConnector.ACTION_PATH_PROP, SharePointLabels.ACTION_GET_FILE_METADATA_INPUT_PATH_LABEL.format(),
+                        SharePointLabels.ACTION_GET_FILE_METADATA_INPUT_PATH_DESCRIPTION.format(), TypeEnum.STRING, true),
+                property("last_modified", SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_LAST_MODIFIED_LABEL.format(),
+                        SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_LAST_MODIFIED_DESCRIPTION.format(), TypeEnum.STRING, true),
+                property("size", SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_SIZE_LABEL.format(),
+                        SharePointLabels.ACTION_GET_FILE_METADATA_OUTPUT_SIZE_DESCRIPTION.format(), TypeEnum.INTEGER, true)));
+    }
+
+    private static CustomDatasourceTypeProperty property(String name, String label, String description, TypeEnum type,
+            boolean required)
+    {
+        return new CustomDatasourceTypeProperty().name(name).label(label).description(description).type(type).required(required);
+    }
+
+    private static CustomDatasourceTypeProperty stringProperty(String name, String label, String description)
+    {
+        return property(name, label, description, TypeEnum.STRING, false);
+    }
+
+    private static CustomDatasourceTypeProperty connectionProperty(String name, String label, String description,
+            boolean required, boolean masked)
+    {
+        return property(name, label, description, TypeEnum.STRING, required).masked(masked).group(CREDENTIALS_GROUP);
+    }
+
+    private static CustomDatasourceTypeProperty enumProperty(String name, String label, String description,
+            DatasourceTypePropertyValues... values)
+    {
+        final CustomDatasourceTypeProperty property = property(name, label, description, TypeEnum.ENUM, false);
+        for (final DatasourceTypePropertyValues value : values) {
+            property.addValuesItem(value);
+        }
+        return property;
+    }
+
+    private static DatasourceTypePropertyValues value(String value, String label)
+    {
+        return new DatasourceTypePropertyValues().value(value).label(label);
+    }
+
+    private static CustomDatasourceTypeAction action(String name, String description, CustomDatasourceTypeProperty input,
+            CustomDatasourceTypeProperty... outputs)
+    {
+        final CustomDatasourceTypeActionProperties actionProperties = new CustomDatasourceTypeActionProperties();
+        actionProperties.addInputItem(input);
+        for (final CustomDatasourceTypeProperty output : outputs) {
+            actionProperties.addOutputItem(output);
+        }
+        return new CustomDatasourceTypeAction().name(name).description(description).properties(actionProperties);
     }
 
 }

@@ -47,7 +47,9 @@ import com.ibm.wdp.connect.common.sdk.api.models.CustomFlightAssetsCriteria;
 import com.ibm.wdp.connect.common.sdk.api.models.DiscoveredAssetDetails;
 import com.ibm.wdp.connect.common.sdk.api.models.DiscoveredAssetInteractionProperties;
 import com.ibm.wdp.connect.common.sdk.api.models.DiscoveredAssetType;
+import com.microsoft.graph.drives.item.items.item.children.ChildrenRequestBuilder;
 import com.microsoft.graph.models.Drive;
+import com.microsoft.graph.models.DriveCollectionResponse;
 import com.microsoft.graph.models.DriveItem;
 import com.microsoft.graph.models.DriveItemCollectionResponse;
 import com.microsoft.graph.models.Identity;
@@ -64,6 +66,9 @@ import reactor.core.publisher.Mono;
  */
 public class SharePointConnector extends FileConnector
 {
+    private static final String GRAPH_URL = "https://graph.microsoft.com/.default";
+    private static final String OAUTH_URL_TEMPLATE = "https://login.microsoftonline.com/%s/oauth2/v2.0/token";
+
     private static final Logger LOGGER = getLogger(SharePointConnector.class);
 
     /**
@@ -113,7 +118,7 @@ public class SharePointConnector extends FileConnector
             // it only for site resolution of bare names and fall back to "Documents" for the
             // drive library name.
             final String url = connectionProperties.getProperty("url", "Documents");
-            final boolean urlIsBaseUrl = url.startsWith("https://") || url.startsWith("http://");
+            final boolean urlIsBaseUrl = hasHttpProtocol(url);
             final String libraryName = urlIsBaseUrl ? "Documents" : url;
 
             final AccessToken oauthToken = exchangeRefreshToken(tenantId, clientId, clientSecret, refreshToken);
@@ -131,9 +136,7 @@ public class SharePointConnector extends FileConnector
                 }
             };
 
-            final GraphServiceClient client = new GraphServiceClient(
-                    credential,
-                    "https://graph.microsoft.com/.default");
+            final GraphServiceClient client = new GraphServiceClient(credential, GRAPH_URL);
 
             // Resolve site ID from site URL or name — must succeed before we commit the client.
             // Pass url so resolveSiteId can construct a full site URL when site is a bare name.
@@ -152,22 +155,24 @@ public class SharePointConnector extends FileConnector
     }
 
     /**
-     * Exchanges a refresh token for a delegated access token via OAuth2 token endpoint.
+     * Exchanges a refresh token for a delegated access token via OAuth2 token
+     * endpoint.
      */
-    private static AccessToken exchangeRefreshToken(String tenantId, String clientId, String clientSecret, String refreshToken) throws Exception
+    private static AccessToken exchangeRefreshToken(String tenantId, String clientId, String clientSecret, String refreshToken)
+            throws Exception
     {
-        final URL tokenUrl = new URL("https://login.microsoftonline.com/" + tenantId + "/oauth2/v2.0/token");
+        final URL tokenUrl = new URL(String.format(OAUTH_URL_TEMPLATE, tenantId));
         final HttpURLConnection conn = (HttpURLConnection) tokenUrl.openConnection();
         conn.setRequestMethod("POST");
         conn.setDoOutput(true);
         conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
 
         final StringBuilder body = new StringBuilder(512);
-        body.append("client_id=").append(URLEncoder.encode(clientId, StandardCharsets.UTF_8.name()))
-            .append("&client_secret=").append(URLEncoder.encode(clientSecret, StandardCharsets.UTF_8.name()))
-            .append("&refresh_token=").append(URLEncoder.encode(refreshToken, StandardCharsets.UTF_8.name()))
-            .append("&grant_type=refresh_token")
-            .append("&scope=").append(URLEncoder.encode("https://graph.microsoft.com/.default offline_access", StandardCharsets.UTF_8.name()));
+        body.append("client_id=").append(URLEncoder.encode(clientId, StandardCharsets.UTF_8)).append("&client_secret=")
+                .append(URLEncoder.encode(clientSecret, StandardCharsets.UTF_8)).append("&refresh_token=")
+                .append(URLEncoder.encode(refreshToken, StandardCharsets.UTF_8)).append("&grant_type=refresh_token")
+                .append("&scope=")
+                .append(URLEncoder.encode(GRAPH_URL + " offline_access", StandardCharsets.UTF_8));
 
         try (OutputStream os = conn.getOutputStream()) {
             os.write(body.toString().getBytes(StandardCharsets.UTF_8));
@@ -194,8 +199,7 @@ public class SharePointConnector extends FileConnector
                     new String(in.readAllBytes(), StandardCharsets.UTF_8));
         }
         catch (Exception e) {
-            LOGGER.warn("SharePoint token exchange failed: HTTP {} (could not read response body: {})", responseCode,
-                    e.getMessage());
+            LOGGER.warn("SharePoint token exchange failed: HTTP {} (could not read response body: {})", responseCode, e.getMessage());
         }
         throw new IllegalStateException("SharePoint authentication failed — check your credentials and try again.");
     }
@@ -221,7 +225,8 @@ public class SharePointConnector extends FileConnector
      */
     private static String resolveSiteId(GraphServiceClient client, String site, String libraryOrBaseUrl) throws Exception
     {
-        // Try the site string as-is (could be a pre-computed site ID or "host:path" form).
+        // Try the site string as-is (could be a pre-computed site ID or "host:path"
+        // form).
         try {
             final Site directSite = client.sites().bySiteId(site).get();
             if (directSite != null && directSite.getId() != null) {
@@ -233,13 +238,16 @@ public class SharePointConnector extends FileConnector
         }
 
         // Extract hostname:serverRelativePath from a full URL.
-        if (site.startsWith("https://") || site.startsWith("http://")) {
+        if (hasHttpProtocol(site)) {
             try {
                 final URL parsedUrl = new URL(site);
                 final String hostname = parsedUrl.getHost();
                 final String path = parsedUrl.getPath().isEmpty() ? "/" : parsedUrl.getPath();
                 final String composed = hostname + ":" + path;
-                return client.sites().bySiteId(composed).get().getId();
+                final Site composedUrlSite = client.sites().bySiteId(composed).get();
+                if (composedUrlSite != null && composedUrlSite.getId() != null) {
+                    return composedUrlSite.getId();
+                }
             }
             catch (Exception ex) {
                 LOGGER.warn("Could not resolve site by composed URL for '{}': {}", site, ex.getMessage());
@@ -251,8 +259,7 @@ public class SharePointConnector extends FileConnector
         // properties carry host=tenant.sharepoint.com and site=SiteName as separate fields
         // but the connector only exposes a single url property for the base URL.
         final boolean isBareName = !site.contains("://") && !site.contains(".");
-        if (isBareName && libraryOrBaseUrl != null
-                && (libraryOrBaseUrl.startsWith("https://") || libraryOrBaseUrl.startsWith("http://"))) {
+        if (isBareName && libraryOrBaseUrl != null && hasHttpProtocol(libraryOrBaseUrl)) {
             try {
                 final String composedSiteUrl = libraryOrBaseUrl.replaceAll("/+$", "") + "/sites/" + site;
                 LOGGER.debug("Bare site name '{}' — trying composed URL '{}'", site, composedSiteUrl);
@@ -272,6 +279,7 @@ public class SharePointConnector extends FileConnector
 
         // Try searching sites by name/display name
         try {
+            // GetRequestConfiguration always initialises queryParameters, so it is never null here.
             final SiteCollectionResponse searchResults = client.sites().get(requestConfiguration -> {
                 requestConfiguration.queryParameters.search = site;
             });
@@ -297,8 +305,7 @@ public class SharePointConnector extends FileConnector
      */
     private static String resolveDriveId(GraphServiceClient client, String siteId, String libraryName) throws Exception
     {
-        final com.microsoft.graph.models.DriveCollectionResponse drives =
-                client.sites().bySiteId(siteId).drives().get();
+        final DriveCollectionResponse drives = client.sites().bySiteId(siteId).drives().get();
         if (drives == null || drives.getValue() == null) {
             throw new IllegalArgumentException(SharePointMsgs.DRIVE_NOT_FOUND.format(libraryName));
         }
@@ -379,8 +386,7 @@ public class SharePointConnector extends FileConnector
     DriveItem resolveFile(String filePath) throws Exception
     {
         try {
-            return graphClient.drives().byDriveId(driveId)
-                    .items().byDriveItemId(pathToItemId(filePath)).get();
+            return graphClient.drives().byDriveId(driveId).items().byDriveItemId(pathToItemId(filePath)).get();
         }
         catch (Exception e) {
             throw new IllegalArgumentException(SharePointMsgs.FILE_NOT_FOUND.format(filePath), e);
@@ -392,20 +398,26 @@ public class SharePointConnector extends FileConnector
      */
     private List<DriveItem> listChildren(String folderPath) throws Exception
     {
-        final String normalized = (folderPath == null || folderPath.isEmpty() || folderPath.equals("/")) ? "" : (folderPath.startsWith("/") ? folderPath.substring(1) : folderPath);
-        final DriveItemCollectionResponse response;
-        if (normalized.isEmpty()) {
-            // List children of the root item.
-            response = graphClient.drives().byDriveId(driveId)
-                    .items().byDriveItemId("root").children().get();
-        } else {
-            response = graphClient.drives().byDriveId(driveId)
-                    .items().byDriveItemId("root:/" + normalized + ":").children().get();
+        final String normalized = (folderPath == null || folderPath.isEmpty() || folderPath.equals("/")) ? ""
+                : (folderPath.startsWith("/") ? folderPath.substring(1) : folderPath);
+        final ChildrenRequestBuilder childrenBuilder = graphClient.drives().byDriveId(driveId).items()
+                .byDriveItemId(normalized.isEmpty() ? "root" : "root:/" + normalized + ":").children();
+        // Graph returns children in pages; follow @odata.nextLink until the last page.
+        final List<DriveItem> items = new ArrayList<>();
+        DriveItemCollectionResponse response = childrenBuilder.get();
+        while (response != null) {
+            if (response.getValue() != null) {
+                items.addAll(response.getValue());
+            }
+            final String nextLink = response.getOdataNextLink();
+            response = nextLink == null ? null : childrenBuilder.withUrl(nextLink).get();
         }
-        if (response == null || response.getValue() == null) {
-            return new ArrayList<>();
-        }
-        return response.getValue();
+        return items;
+    }
+
+    private static boolean hasHttpProtocol(final String url)
+    {
+        return url.startsWith("https://") || url.startsWith("http://");
     }
 
     /**
@@ -418,13 +430,15 @@ public class SharePointConnector extends FileConnector
     {
         final DriveItem item = resolveFile(filePath);
         final String itemId = item.getId();
+        if (itemId == null) {
+            throw new IllegalArgumentException(SharePointMsgs.FILE_NOT_FOUND.format(filePath));
+        }
         final PipedOutputStream pipeOut = new PipedOutputStream();
         final PipedInputStream pipeIn = new PipedInputStream(pipeOut, 65536);
 
         final Thread downloadThread = new Thread(() -> {
             try {
-                final InputStream content = graphClient.drives().byDriveId(driveId)
-                        .items().byDriveItemId(itemId).content().get();
+                final InputStream content = graphClient.drives().byDriveId(driveId).items().byDriveItemId(itemId).content().get();
                 if (content != null) {
                     final byte[] buf = new byte[65536];
                     int n;
@@ -510,11 +524,8 @@ public class SharePointConnector extends FileConnector
             final String assetPath = normalized.isEmpty() ? "/" + itemName : normalized + "/" + itemName;
 
             if (item.getFolder() != null) {
-                descriptors.add(new CustomFlightAssetDescriptor()
-                        .id(item.getId())
-                        .name(itemName)
-                        .path(assetPath)
-                        .assetType(folderAssetType()));
+                descriptors.add(
+                        new CustomFlightAssetDescriptor().id(item.getId()).name(itemName).path(assetPath).assetType(folderAssetType()));
             } else {
                 final DiscoveredAssetDetails details = new DiscoveredAssetDetails();
                 if (item.getSize() != null) {
@@ -522,13 +533,8 @@ public class SharePointConnector extends FileConnector
                 }
                 final DiscoveredAssetInteractionProperties interactionProperties = new DiscoveredAssetInteractionProperties();
                 interactionProperties.put("file_name", assetPath);
-                descriptors.add(new CustomFlightAssetDescriptor()
-                        .id(item.getId())
-                        .name(itemName)
-                        .path(assetPath)
-                        .assetType(fileAssetType())
-                        .details(details)
-                        .interactionProperties(interactionProperties));
+                descriptors.add(new CustomFlightAssetDescriptor().id(item.getId()).name(itemName).path(assetPath).assetType(fileAssetType())
+                        .details(details).interactionProperties(interactionProperties));
             }
             added++;
         }
@@ -548,13 +554,8 @@ public class SharePointConnector extends FileConnector
         }
         final DiscoveredAssetInteractionProperties interactionProperties = new DiscoveredAssetInteractionProperties();
         interactionProperties.put("file_name", assetPath);
-        final CustomFlightAssetDescriptor asset = new CustomFlightAssetDescriptor()
-                .id(item.getId())
-                .name(item.getName())
-                .path(assetPath)
-                .assetType(fileAssetType())
-                .details(details)
-                .interactionProperties(interactionProperties);
+        final CustomFlightAssetDescriptor asset = new CustomFlightAssetDescriptor().id(item.getId()).name(item.getName()).path(assetPath)
+                .assetType(fileAssetType()).details(details).interactionProperties(interactionProperties);
         addFileDetails(asset, assetPath);
         return asset;
     }
@@ -592,8 +593,7 @@ public class SharePointConnector extends FileConnector
     void uploadFile(String filePath, InputStream content) throws Exception
     {
         final String itemRef = pathToItemId(filePath);
-        graphClient.drives().byDriveId(driveId)
-                .items().byDriveItemId(itemRef).content().put(content);
+        graphClient.drives().byDriveId(driveId).items().byDriveItemId(itemRef).content().put(content);
         LOGGER.info("Uploaded file '{}'", filePath);
     }
 
@@ -620,7 +620,7 @@ public class SharePointConnector extends FileConnector
         }
         int deleted = 0;
         for (final DriveItem item : children) {
-            if (item.getName() != null && nameFilter.test(item.getName())) {
+            if (item.getId() != null && item.getName() != null && nameFilter.test(item.getName())) {
                 graphClient.drives().byDriveId(driveId).items().byDriveItemId(item.getId()).delete();
                 deleted++;
             }
@@ -697,8 +697,8 @@ public class SharePointConnector extends FileConnector
 
         try {
             final DriveItem item = resolveFile(path);
-            final PermissionCollectionResponse permsResponse = graphClient.drives().byDriveId(driveId)
-                    .items().byDriveItemId(item.getId()).permissions().get();
+            final PermissionCollectionResponse permsResponse
+                    = graphClient.drives().byDriveId(driveId).items().byDriveItemId(item.getId()).permissions().get();
             if (permsResponse != null && permsResponse.getValue() != null) {
                 for (final Permission perm : permsResponse.getValue()) {
                     final SharePointIdentitySet v2 = perm.getGrantedToV2();
