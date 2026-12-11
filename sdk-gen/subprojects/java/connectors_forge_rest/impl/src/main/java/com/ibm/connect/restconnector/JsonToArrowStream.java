@@ -191,21 +191,23 @@ public class JsonToArrowStream implements Closeable
 
                 if ("cursor".equals(paginationConfig.getType())) {
                     final JsonNode cursorNode = extractJsonPath(rootNode, paginationConfig.getNextCursorPath());
-                    nextCursor = (cursorNode != null && !cursorNode.isNull()) ? cursorNode.asText() : null;
+                    nextCursor = !isNodeNull(cursorNode) ? cursorNode.asText() : null;
                 } else {
                     final JsonNode urlNode = extractJsonPath(rootNode, paginationConfig.getNextUrlPath());
-                    nextPageUrl = (urlNode != null && !urlNode.isNull()) ? urlNode.asText() : null;
+                    nextPageUrl = (!isNodeNull(urlNode)) ? urlNode.asText() : null;
                 }
 
                 JsonNode dataNode = rootNode;
                 if (dataPath != null && !dataPath.isEmpty()) {
                     dataNode = extractJsonPath(rootNode, dataPath);
-                    if (dataNode == null) {
-                        throw new IOException("Data path '" + dataPath + "' not found in JSON response");
-                    }
                 }
 
-                recordsInPage = streamNodeToWriter(dataNode, writer);
+                if (isNodeNull(dataNode)) {
+                    LOGGER.warn("Data path '{}' not found in JSON response; returning 0 rows", dataPath);
+                    recordsInPage = 0;
+                } else {
+                    recordsInPage = streamNodeToWriter(dataNode, writer);
+                }
 
             } else {
                 // Streaming parse for offset/page/link_header/no-pagination
@@ -295,17 +297,18 @@ public class JsonToArrowStream implements Closeable
         // Navigate to the data array if a data path is given
         if (dataPath != null && !dataPath.isEmpty()) {
             root = extractJsonPath(root, dataPath);
-            if (root == null) {
-                throw new IOException("source_data_path '" + dataPath + "' not found in lookup response from: " + url);
-            }
         }
 
         final List<String> values = new ArrayList<>();
+        if (isNodeNull(root)) {
+            LOGGER.warn("source_data_path '{}' not found in lookup response; returning no values", dataPath);
+            return values;
+        }
         if (root.isArray()) {
             for (final JsonNode item : root) {
                 if (item.isObject()) {
                     final JsonNode valueNode = resolveFieldPath(item, fieldName);
-                    if (valueNode != null && !valueNode.isNull()) {
+                    if (!isNodeNull(valueNode)) {
                         final String val = valueNode.asText(null);
                         if (val != null && !val.isEmpty()) {
                             values.add(val);
@@ -316,7 +319,7 @@ public class JsonToArrowStream implements Closeable
         } else if (root.isObject()) {
             // Single-object response — unlikely for a lookup but handle gracefully
             final JsonNode valueNode = resolveFieldPath(root, fieldName);
-            if (valueNode != null && !valueNode.isNull()) {
+            if (!isNodeNull(valueNode)) {
                 final String val = valueNode.asText(null);
                 if (val != null && !val.isEmpty()) {
                     values.add(val);
@@ -366,8 +369,9 @@ public class JsonToArrowStream implements Closeable
             }
             final JsonNode rootNode = OBJECT_MAPPER.readTree(jsonParser);
             final JsonNode dataNode = extractJsonPath(rootNode, dataPath);
-            if (dataNode == null) {
-                throw new IOException("Data path '" + dataPath + "' not found in JSON response");
+            if (isNodeNull(dataNode)) {
+                LOGGER.warn("Data path '{}' not found in JSON response; returning 0 rows", dataPath);
+                return 0;
             }
             return streamNodeToWriter(dataNode, writer);
         }
@@ -427,7 +431,7 @@ public class JsonToArrowStream implements Closeable
         final String head = fieldPath.substring(0, dotIndex);
         final String tail = fieldPath.substring(dotIndex + 1);
         final JsonNode child = node.get(head);
-        if (child == null || child.isNull() || !child.isObject()) {
+        if (isNodeNull(child) || !child.isObject()) {
             return null;
         }
         return resolveFieldPath(child, tail);
@@ -453,7 +457,7 @@ public class JsonToArrowStream implements Closeable
 
     private static Object convertValue(JsonNode node, RestFieldDefinition fieldDef, boolean strict)
     {
-        if (node == null || node.isNull()) {
+        if (isNodeNull(node)) {
             return null;
         }
         if (node.isObject() || node.isArray()) {
@@ -747,7 +751,7 @@ public class JsonToArrowStream implements Closeable
         }
         JsonNode current = node;
         for (final String segment : path.split("\\.")) {
-            if (current == null || current.isNull()) {
+            if (isNodeNull(current)) {
                 return null;
             }
             if (current.isArray()) {
@@ -762,5 +766,10 @@ public class JsonToArrowStream implements Closeable
             }
         }
         return current;
+    }
+
+    private static boolean isNodeNull(JsonNode jn) 
+    {
+        return jn == null || jn.isNull();
     }
 }
