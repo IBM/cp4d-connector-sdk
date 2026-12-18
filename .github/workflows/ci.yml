@@ -1,0 +1,56 @@
+name: CI
+
+# Hermetic CI: runs the unit and mock-based tests only. It needs no secrets and no access to
+# internal systems, so it is safe for pull requests from forks. Credentialed connector suites
+# (S3, Box, Dropbox, ...) skip themselves when no SDK_TEST_* credentials are present, and the
+# Docker end-to-end tests (`integTest`) are intentionally not run here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: the workflow only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (JDK 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sdk-gen
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # Runs unit tests, PMD and the Spotless check for every subproject.
+      - name: Gradle check
+        run: ./gradlew --no-daemon --continue --console=plain check
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            sdk-gen/**/build/reports/tests/
+            sdk-gen/**/build/reports/pmd/
+            sdk-gen/**/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
