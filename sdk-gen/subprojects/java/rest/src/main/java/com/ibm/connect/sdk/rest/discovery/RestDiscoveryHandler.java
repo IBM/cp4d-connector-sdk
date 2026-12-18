@@ -74,7 +74,6 @@ public class RestDiscoveryHandler {
         final EntityTypeResponseHandler responseHandler = this.entityTypeRequestHandler.executeRequest(discoverEntityType, entityNameAndSelectedAssetIdMap);
         //TODO: known limitation : As this response only for first page, it could only discover fields from first page.
         // This may need to loop for all the pages. Consider configuring 'numOfRecordsRequiredForFieldDiscovery' in configuration to allow users to choose based on there response.
-        // Ticket : https://github.ibm.com/wdp-gov/tracker/issues/281955
         final List<FieldDefinition> fieldDefinition = responseHandler.getFieldDefinitions();
         final List<CustomFlightAssetField> fields = mapToFlightAssetFields(fieldDefinition);
 

@@ -50,7 +50,7 @@ public class RestConnectionPropertyTest
     {
         final String typeName = "rest";
         final Properties props = new Properties();
-        props.put(PROPERTY_BASE_URL, "https://api.github.ibm.com/api/v3");
+        props.put(PROPERTY_BASE_URL, "https://api.github.example.com/api/v3");
         props.put(PROPERTY_AUTH_TYPE, "basic");
         props.put(PROPERTY_AUTH_USERNAME, "<Add your Username>");
         props.put(PROPERTY_AUTH_PASSWORD, "<Add your credentials here>");
@@ -68,7 +68,7 @@ public class RestConnectionPropertyTest
     public void testConnectionPropertiesWithPredefinedModel() throws Exception {
         final String typeName = "rest";
         final Properties props = new Properties();
-        props.put(PROPERTY_BASE_URL, "https://api.github.ibm.com/api/v3");
+        props.put(PROPERTY_BASE_URL, "https://api.github.example.com/api/v3");
         props.put(PROPERTY_AUTH_TYPE, "basic");
         props.put(PROPERTY_AUTH_USERNAME, "<Add your Username>");
         props.put(PROPERTY_AUTH_PASSWORD, "<Add your credentials here>");
