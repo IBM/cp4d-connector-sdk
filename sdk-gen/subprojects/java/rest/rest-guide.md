@@ -687,8 +687,6 @@ pagination:
 - Explicitly configure fields in YAML using `fields` configuration
 - Ensure first page is representative of all data
 
-**Tracking**: [Issue #281955](https://github.ibm.com/wdp-gov/tracker/issues/281955)
-
 ### 2. Primitive Array Handling
 
 **Issue**: Arrays of primitive values are converted to comma-separated strings.

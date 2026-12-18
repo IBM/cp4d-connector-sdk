@@ -53,7 +53,7 @@ public class RestConnectorTest {
 
     @Before
     public void setup() {
-        properties.put(PROPERTY_BASE_URL, "https://api.github.ibm.com/api/v3");
+        properties.put(PROPERTY_BASE_URL, "https://api.github.example.com/api/v3");
         properties.put(PROPERTY_AUTH_TYPE, "basic");
         properties.put(PROPERTY_AUTH_USERNAME, "test-user");
         properties.put(PROPERTY_AUTH_PASSWORD, "test-password");
