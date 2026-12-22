@@ -48,12 +48,14 @@ import com.ibm.wdp.connect.common.sdk.api.models.CustomFlightAssetsCriteria;
 import com.ibm.wdp.connect.common.sdk.api.models.DiscoveredAssetInteractionProperties;
 
 public class RestConnectorTest {
+    private static final String BASE_URL = "https://api.github.example.com/api/v3";
+
     private final Properties properties = new Properties();
     private CloseableHttpClient mockHttpClient;
 
     @Before
     public void setup() {
-        properties.put(PROPERTY_BASE_URL, "https://api.github.ibm.com/api/v3");
+        properties.put(PROPERTY_BASE_URL, BASE_URL);
         properties.put(PROPERTY_AUTH_TYPE, "basic");
         properties.put(PROPERTY_AUTH_USERNAME, "test-user");
         properties.put(PROPERTY_AUTH_PASSWORD, "test-password");
